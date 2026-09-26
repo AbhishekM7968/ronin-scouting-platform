@@ -1,4 +1,4 @@
-"""Small client for the confirmed Lovat team-analysis endpoint."""
+"""Small client for the confirmed Lovat team-analysis endpoints."""
 
 import os
 
@@ -21,13 +21,37 @@ class LovatClient:
             )
 
     def get_team_analysis(self, team_number):
-        """Return the complete parsed JSON without assuming any metric exists."""
+        """Return the raw numerical category response (the original method)."""
+        return self._get_team_data(team_number, "category")
+
+    def get_team_breakdown(self, team_number):
+        """Return the raw behavioral breakdown response."""
+        return self._get_team_data(team_number, "breakdown")
+
+    def get_complete_team_analysis(self, team_number):
+        """Combine both raw responses; fail clearly if either request fails."""
+        return {
+            "teamNumber": team_number,
+            "category": self.get_team_analysis(team_number),
+            "breakdown": self.get_team_breakdown(team_number),
+        }
+
+    def _get_team_data(self, team_number, analysis_type):
         if isinstance(team_number, bool) or not isinstance(team_number, int) or team_number <= 0:
             raise ValueError("Team number must be a positive integer.")
 
         try:
+            return self._get_json(f"/v1/analysis/{analysis_type}/team/{team_number}")
+        except LovatAPIError as error:
+            raise LovatAPIError(
+                f"Team {team_number} {analysis_type} request failed: {error}"
+            ) from None
+
+    def _get_json(self, path):
+        """Share authentication, timeouts, and safe errors across both endpoints."""
+        try:
             response = requests.get(
-                f"{BASE_URL}/v1/analysis/category/team/{team_number}",
+                f"{BASE_URL}{path}",
                 headers={"Authorization": f"Bearer {self._token}"},
                 timeout=(5, 30),  # Connection timeout, then read timeout (seconds).
                 allow_redirects=False,
