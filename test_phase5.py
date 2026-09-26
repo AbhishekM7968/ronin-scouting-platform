@@ -5,6 +5,7 @@ from contextlib import redirect_stdout, redirect_stderr
 import io
 import json
 import os
+import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -22,7 +23,7 @@ from llm_payload import build_llm_payload
 from strategy_data import build_strategy_match_data
 from strategy_llm import generate_strategy, StrategyLLMError
 from strategy_prompt import STRATEGY_INSTRUCTIONS
-from strategy_report import format_report
+from strategy_report import format_report, format_usage
 from strategy_schema import MatchStrategy, validate_team_assignments
 
 
@@ -48,8 +49,8 @@ def evidence(team=7447, path="performance.scoring.fuelPerSecond"):
 def fixture_strategy():
     ev = [evidence()]
     return {
-        "matchSummary": {"redAllianceSummary": "Historical data suggests complementary roles.",
-                         "blueAllianceSummary": "Review opponent scoring.",
+        "matchSummary": {"ourAllianceSummary": "Historical data suggests complementary roles.",
+                         "opponentAllianceSummary": "Review opponent scoring.",
                          "keyStrategicDynamic": "Coordinate roles.", "evidence": deepcopy(ev)},
         "robotAssignments": [{"teamNumber": team, "role": "Flexible offense", "reason": "Use supplied scoring evidence.",
                               "evidence": [evidence(team)]} for team in RED],
@@ -68,13 +69,28 @@ def fixture_strategy():
 def mock_response(data=None, status="completed", refusal=False):
     usage = Mock()
     usage.model_dump.return_value = {"input_tokens": 100, "input_tokens_details": {"cached_tokens": 50, "cache_write_tokens": 10},
-                                    "output_tokens": 40, "total_tokens": 140}
+                                    "output_tokens": 40, "output_tokens_details": {"reasoning_tokens": 12}, "total_tokens": 140}
     return SimpleNamespace(output_parsed=MatchStrategy.model_validate(data or fixture_strategy()),
                            output=[SimpleNamespace(content=[SimpleNamespace(type="refusal")])] if refusal else [],
                            status=status, usage=usage, model="test-model", id="test-response", service_tier="default")
 
 
 class PayloadTests(unittest.TestCase):
+    def test_python_sources_have_no_developer_specific_absolute_paths(self):
+        root = Path(__file__).resolve().parent
+        pattern = re.compile(r"/(?:Users|home)/[^/\s]+/|[A-Za-z]:\\Users\\")
+        for source in root.glob("*.py"):
+            self.assertIsNone(pattern.search(source.read_text()), source.name)
+
+    def test_deployment_environment_overrides_local_dotenv(self):
+        from dotenv import load_dotenv
+        with TemporaryDirectory() as folder:
+            env_file = Path(folder) / ".env"
+            env_file.write_text("OPENAI_API_KEY=synthetic-local-secret\n")
+            with patch.dict(os.environ, {"OPENAI_API_KEY": "synthetic-team-secret"}):
+                load_dotenv(env_file)
+                self.assertEqual(os.environ["OPENAI_API_KEY"], "synthetic-team-secret")
+
     def test_six_teams_alliances_and_compact_fields(self):
         normalized, payload = fixture_payload()
         self.assertEqual(list(payload["red"]), [str(t) for t in RED])
@@ -135,6 +151,19 @@ class SchemaEvidenceTests(unittest.TestCase):
         self.data["robotAssignments"][0]["evidence"][0]["value"] = 999
         with self.assertRaises(ValidationError):
             MatchStrategy.model_validate(self.data)
+
+    def test_alliance_context_can_change_without_color_specific_summary_keys(self):
+        self.payload["matchContext"]["ourAlliance"] = "blue"
+        for assignment, team in zip(self.data["robotAssignments"], BLUE):
+            assignment["teamNumber"] = team
+            assignment["evidence"] = [evidence(team)]
+        self.data["opponentThreats"][0]["teamNumber"] = RED[0]
+        self.data["opponentThreats"][0]["evidence"] = [evidence(RED[0])]
+        validate_team_assignments(MatchStrategy.model_validate(self.data), self.payload)
+        annotated, warnings = verify_strategy_evidence(self.data, self.payload)
+        report = format_report(annotated, self.payload, warnings)
+        self.assertIn("OUR ALLIANCE: 4123 / 4415 / 5124", report)
+        self.assertIn("OPPONENT ALLIANCE: 7447 / 9408 / 2601", report)
 
     def test_exactly_three_friendly_teams_and_no_duplicates(self):
         for teams in ([7447, 9408], [7447, 9408, 4123], [7447, 7447, 2601]):
@@ -205,7 +234,7 @@ class SchemaEvidenceTests(unittest.TestCase):
 class LLMTests(unittest.TestCase):
     def setUp(self):
         _, self.payload = fixture_payload()
-        env = patch.dict(os.environ, {"OPENAI_API_KEY": "synthetic-api-key", "OPENAI_MODEL": "gpt-6-sol",
+        env = patch.dict(os.environ, {"OPENAI_API_KEY": "synthetic-api-key", "OPENAI_MODEL": "gpt-5.6-terra",
                                       "OPENAI_REASONING_EFFORT": "medium", "OPENAI_VERBOSITY": "low"})
         env.start()
         self.addCleanup(env.stop)
@@ -220,7 +249,7 @@ class LLMTests(unittest.TestCase):
         self.assertEqual(data, fixture_strategy())
         kwargs = self.client.responses.parse.call_args.kwargs
         self.assertEqual(self.client.responses.parse.call_count, 1)
-        self.assertEqual(kwargs["model"], "gpt-6-sol")
+        self.assertEqual(kwargs["model"], "gpt-5.6-terra")
         self.assertEqual(kwargs["reasoning"], {"effort": "medium"})
         self.assertEqual(kwargs["text"], {"verbosity": "low"})
         self.assertEqual(kwargs["service_tier"], "default")
@@ -234,6 +263,8 @@ class LLMTests(unittest.TestCase):
         self.assertEqual(usage["inputTokens"], 100)
         self.assertEqual(usage["cachedInputTokens"], 50)
         self.assertEqual(usage["outputTokens"], 40)
+        self.assertEqual(usage["reasoningTokens"], 12)
+        self.assertIn("Reasoning tokens: 12", format_usage(usage))
         self.assertEqual(usage["totalTokens"], 140)
         self.assertEqual(usage["apiUsage"]["input_tokens_details"]["cache_write_tokens"], 10)
 
@@ -243,6 +274,19 @@ class LLMTests(unittest.TestCase):
         kwargs = self.client.responses.parse.call_args.kwargs
         self.assertEqual(kwargs["model"], "configured-model")
         self.assertEqual(kwargs["reasoning"]["effort"], "high")
+
+    def test_default_model_when_no_override_exists(self):
+        with patch.dict(os.environ):
+            os.environ.pop("OPENAI_MODEL", None)
+            generate_strategy(self.payload)
+        self.assertEqual(self.client.responses.parse.call_args.kwargs["model"], "gpt-5.6-terra")
+
+    def test_developer_and_team_keys_use_same_code_path(self):
+        for secret in ("synthetic-developer-secret", "synthetic-team-service-secret"):
+            with patch.dict(os.environ, {"OPENAI_API_KEY": secret}):
+                generate_strategy(self.payload)
+            self.assertEqual(self.factory.call_args.kwargs["api_key"], secret)
+            self.assertNotIn(secret, json.dumps(self.client.responses.parse.call_args.kwargs, default=str))
 
     def test_missing_key_never_constructs_client(self):
         with patch.dict(os.environ, {"OPENAI_API_KEY": ""}):
@@ -282,6 +326,13 @@ class LLMTests(unittest.TestCase):
         _, usage = generate_strategy(self.payload)
         self.assertIsNone(usage["inputTokens"])
         self.assertIsNone(usage["cachedInputTokens"])
+        self.assertIsNone(usage["reasoningTokens"])
+        self.assertIn("Reasoning tokens: unavailable", format_usage(usage))
+
+    def test_missing_reasoning_details_are_unavailable(self):
+        self.client.responses.parse.return_value.usage.model_dump.return_value.pop("output_tokens_details")
+        _, usage = generate_strategy(self.payload)
+        self.assertIsNone(usage["reasoningTokens"])
 
     def test_real_sdk_serialization_and_parsing_with_offline_transport(self):
         recorded = []
@@ -290,7 +341,7 @@ class LLMTests(unittest.TestCase):
             recorded.append(body)
             return httpx2.Response(200, json={
                 "id": "offline-response", "object": "response", "created_at": 1,
-                "model": "gpt-6-sol", "status": "completed", "service_tier": "default",
+                "model": "gpt-5.6-terra", "status": "completed", "service_tier": "default",
                 "output": [{"id": "offline-message", "type": "message", "role": "assistant", "status": "completed",
                             "content": [{"type": "output_text", "text": json.dumps(fixture_strategy()), "annotations": []}]}],
                 "usage": {"input_tokens": 5, "output_tokens": 5, "total_tokens": 10,

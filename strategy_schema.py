@@ -14,8 +14,8 @@ class Evidence(StrictModel):
 
 
 class MatchSummary(StrictModel):
-    redAllianceSummary: str
-    blueAllianceSummary: str
+    ourAllianceSummary: str
+    opponentAllianceSummary: str
     keyStrategicDynamic: str
     evidence: list[Evidence]
 

@@ -13,7 +13,7 @@ from strategy_prompt import STRATEGY_INSTRUCTIONS
 from strategy_schema import MatchStrategy, validate_team_assignments
 
 
-DEFAULT_MODEL = "gpt-6-sol"
+DEFAULT_MODEL = "gpt-5.6-terra"
 
 
 class StrategyLLMError(Exception):
@@ -33,6 +33,7 @@ def extract_usage(response, model, payload_text):
         "inputTokens": raw_usage.get("input_tokens"),
         "cachedInputTokens": details.get("cached_tokens"),
         "outputTokens": raw_usage.get("output_tokens"),
+        "reasoningTokens": (raw_usage.get("output_tokens_details") or {}).get("reasoning_tokens"),
         "totalTokens": raw_usage.get("total_tokens"),
         # Preserve extra usage fields, including cache writes when exposed.
         "apiUsage": raw_usage,
@@ -42,7 +43,7 @@ def extract_usage(response, model, payload_text):
 def generate_strategy(payload):
     key = os.getenv("OPENAI_API_KEY", "").strip()
     if not key or key == "your_openai_api_key_here":
-        raise StrategyLLMError("OPENAI_API_KEY is missing. Add it to the local .env beside main.py.")
+        raise StrategyLLMError("OPENAI_API_KEY is missing. Add it to the local .env beside main.py or the deployment environment.")
     model = os.getenv("OPENAI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
     effort = os.getenv("OPENAI_REASONING_EFFORT", "medium").strip()
     verbosity = os.getenv("OPENAI_VERBOSITY", "low").strip()

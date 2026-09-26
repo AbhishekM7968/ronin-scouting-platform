@@ -194,7 +194,7 @@ Add these lines to your existing local `.env` (do not replace your Lovat token):
 
 ```dotenv
 OPENAI_API_KEY=your_openai_api_key_here
-OPENAI_MODEL=gpt-6-sol
+OPENAI_MODEL=gpt-5.6-terra
 OPENAI_REASONING_EFFORT=medium
 OPENAI_VERBOSITY=low
 MATCH_EVENT=2026 Beach Blitz
@@ -207,8 +207,10 @@ title. No tournament name is hard-coded in the client or prompt. Red is our
 alliance for this phase; `ourAlliance` is represented in matchContext. Neither
 source coverage nor sample counts are claimed to be known.
 
-Defaults are **gpt-6-sol**, **medium** reasoning, **low** verbosity. The model
-default is defined once in Python. All three settings can be changed in `.env`.
+Defaults are **gpt-5.6-terra**, **medium** reasoning, **low** verbosity. The model
+default is defined once in Python. If your existing `.env` still has the old
+model setting, explicitly change `OPENAI_MODEL` to `gpt-5.6-terra`; an environment
+override takes precedence over the default. All three settings can be changed in `.env`.
 The request explicitly uses Standard processing (`service_tier="default"`),
 no external tools, no web search, no Pro reasoning, and `store=False`. Each
 confirmed generation makes at most one request: SDK retries are disabled, with
@@ -235,7 +237,9 @@ or a cache-hit guarantee. Only the compact payload is dynamic scouting context.
 alliance summaries, exactly three friendly robot assignments, autonomous and
 teleop plans, opponent threats, defensive assignments, endgame, risks, and a
 short drive-team quick plan. Each reasoning section has evidence references.
-Team membership and defense assignment direction are checked locally.
+Summary keys are `ourAllianceSummary` and `opponentAllianceSummary`, so the
+report does not assume our alliance color deep in the schema. Team membership
+and defense assignment direction are checked locally.
 
 Evidence contains a team number, a metric path relative to its submitted team
 object, and why it matters. The model supplies **no evidence value**. Python
@@ -272,7 +276,7 @@ individually; a disk failure during multiple replacements may leave mixed file
 versions. The payload hash in AI output and usage can identify the associated
 payload. No fake report is substituted on failure.
 
-The terminal displays the report and available input, cached-input, output, and
+The terminal displays the report and available input, cached-input, output, reasoning, and
 total tokens. Missing usage is reported as unavailable, never zero. Extra API
 usage details, including cache writes when provided, are retained in `usage.json`.
 No prices are hard-coded and no exact dollar cost is guessed. **OpenAI API billing
@@ -280,7 +284,7 @@ is separate from ChatGPT subscriptions**, and pricing can change.
 
 Official implementation references:
 [Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs),
-[GPT-6 Sol](https://developers.openai.com/api/docs/models/gpt-6-sol),
+[GPT-5.6 Terra](https://developers.openai.com/api/docs/models/gpt-5.6-terra),
 [prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching),
 and [API pricing](https://developers.openai.com/api/docs/pricing).
 
@@ -295,6 +299,49 @@ python main.py
 Planned test teams: Red 7447 / 9408 / 2601; Blue 4123 / 4415 / 5124. These are
 examples only, never runtime hard-coded teams. Enter `y` only when ready for
 one billable API call. No live OpenAI test is performed during implementation.
+
+## Team Deployment / Handoff
+
+A service account is a software identity in an OpenAI project. Its API key lets
+an application use that project's permitted resources; team administrators manage
+its access rather than tying production operation to a student's personal key.
+See OpenAI's [service-account guidance](https://developers.openai.com/api/docs/guides/terraform/service-accounts).
+This phase does not create a service account or deploy the application.
+
+**Development now:** developer computer -> local `.env` -> developer/project API
+key -> application.
+
+**Future team use:** team-owned deployment -> secure environment variables ->
+team OpenAI Project -> service-account API key -> the same application.
+
+Team administrators should own the project, billing, access, and key rotation.
+Store the team key in the deployment's secret configuration as `OPENAI_API_KEY`.
+Do not share a developer's account login or commit/copy their `.env` as part of
+the handoff. Replacing the development key with a team-managed key requires **no
+application code changes**, provided the team project has model access and billing.
+An existing process environment takes precedence over local `.env` values because
+`load_dotenv` does not override exported settings by default.
+
+There is no developer username, personal account ID, or absolute workstation path
+in application code. Local paths are resolved relative to `main.py`. The team can
+clone the project to another computer, create a virtual environment, install
+`requirements.txt`, configure its own secrets, and run the same CLI. Model and
+match settings remain environment configuration. Deployment/hosting automation is
+outside Phase 5.
+
+**Lovat authentication is still prototype-level.** `LOVAT_TOKEN` may currently be
+a temporary bearer token from a user's Lovat browser session. That is sufficient
+for this prototype, but team production use needs team-owned, durable authentication
+if Lovat supports it, so operation does not depend on a developer manually
+refreshing a personal token. Confirm an official supported authentication workflow
+with Lovat before that deployment. No undocumented authentication endpoint is
+assumed and no Lovat authentication redesign is included here.
+
+Before the first live AI test, configure API billing/funding and confirm the chosen
+model is accessible in the project owning the key. Add the key privately to `.env`,
+set `OPENAI_MODEL=gpt-5.6-terra`, keep medium reasoning and low verbosity, and leave
+the existing Lovat token intact. A ChatGPT subscription does not fund these API
+requests. Run the CLI and type `y` only when ready to authorize one paid request.
 
 ## Files
 

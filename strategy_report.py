@@ -54,7 +54,7 @@ def format_report(strategy, payload, warnings):
 
     summary = strategy["matchSummary"]
     section("ALLIANCE OVERVIEW", "\n".join(summary[key] for key in (
-        "redAllianceSummary", "blueAllianceSummary", "keyStrategicDynamic")), summary["evidence"])
+        "ourAllianceSummary", "opponentAllianceSummary", "keyStrategicDynamic")), summary["evidence"])
     for assignment in strategy["robotAssignments"]:
         section(f"ROBOT ASSIGNMENT: {assignment['teamNumber']} — {assignment['role']}",
                 assignment["reason"], assignment["evidence"])
@@ -89,6 +89,7 @@ def format_report(strategy, payload, warnings):
 
 def format_usage(usage):
     labels = {"model": "Model", "inputTokens": "Input tokens", "cachedInputTokens": "Cached input tokens",
-              "outputTokens": "Output tokens", "totalTokens": "Total tokens"}
+              "outputTokens": "Output tokens", "reasoningTokens": "Reasoning tokens",
+              "totalTokens": "Total tokens"}
     return "\n".join(f"{label}: {usage.get(key) if usage.get(key) is not None else 'unavailable'}"
                      for key, label in labels.items())
