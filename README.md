@@ -1,6 +1,6 @@
 # Lovat AI
 
-Phase 4: enter three Red Alliance teams and three Blue Alliance teams to retrieve
+Phase 5: enter three Red Alliance teams and three Blue Alliance teams to retrieve
 raw scouting data from the two confirmed Lovat endpoints for each team:
 
 `GET https://api.lovat.app/v1/analysis/category/team/{team_number}`
@@ -22,12 +22,13 @@ both responses:
 `get_match_analysis(client, red_teams, blue_teams)` calls the existing complete
 analysis method once per team and organizes the results by alliance and team
 number. Successful responses are preserved without removing or interpreting
-fields. Missing fields stay absent and nulls stay null. Data is held in memory
-and printed, not saved to disk.
+fields. Missing fields stay absent and nulls stay null. Both complete representations are saved as indented UTF-8 JSON in the project
+`output/` directory, which is created automatically and ignored by Git.
 
 Both single-team endpoints and six-team retrieval have been verified live by the
-user. Phase 4 adds a separate strategy data representation. There are no AI
-recommendations, rankings, overall scores, alliance comparisons, or frontend.
+user. Phase 4 preserves a separate normalized representation. Phase 5 adds
+optional evidence-based AI recommendations after explicit consent. There is
+no frontend, custom overall robot score, winner prediction, or six-team ranking.
 
 ## Setup and run (macOS / Linux)
 
@@ -90,10 +91,19 @@ The remaining teams are still retrieved. The existing complete-team method
 returns both responses only when both succeed; an unsuccessful team has an
 error entry instead of partial data. A category failure skips that team's
 breakdown request. Requests run sequentially, with up to 12 requests per match.
-The program exits with status 0 once both representations are printed, even if
-they contain team errors. Missing credentials or cancelled input exit with status 1.
-Prompts go to stderr. Two labeled JSON sections go to stdout: `RAW LOVAT DATA`
-and `STRATEGY DATA`. The full terminal output is therefore not one JSON document.
+The program exits with status 0 once both representations are saved, even if
+they contain team errors. Missing credentials, cancelled input, or a file-writing
+failure exit with status 1. Prompts go to stderr; stdout first confirms:
+
+```text
+Saved raw data to output/raw_match_data.json
+Saved strategy data to output/strategy_match_data.json
+```
+
+Open these files to inspect the complete six-team data. They are saved beside
+`main.py`, regardless of the terminal's working directory. Each completed run
+overwrites the previous output files. Failed-team error entries are also saved.
+Generated output is not committed because `output/` is Git-ignored.
 
 Requests use Bearer authentication, a 5-second connection timeout and 30-second
 read timeout. HTTP errors, network failures, redirects and invalid JSON are
@@ -104,8 +114,8 @@ handled without printing credentials or server error bodies.
 `raw_match_data` keeps the complete parsed Lovat JSON returned by successful
 complete-team requests, including unknown fields. It is never overwritten or
 modified by normalization. The existing client still records an error instead
-of partial data if either endpoint fails. Raw data is printed and retained in
-memory for this run; it is not automatically saved to disk.
+of partial data if either endpoint fails. Raw data is saved completely to `output/raw_match_data.json`. The complete
+strategy representation is saved to `output/strategy_match_data.json`.
 
 `strategy_match_data = build_strategy_match_data(raw_match_data)` creates a
 separate object with the same Red/Blue membership and actual team identifiers.
@@ -162,19 +172,150 @@ not guess undocumented nested wrappers. Unexpected shapes produce warnings and
 null strategy fields while their complete raw responses stay available.
 Unknown field names stay in raw data; unknown selection names inside known
 breakdowns are preserved. No timing clock reference is assumed for nonzero
-climb values. No live Phase 4 response shape has been verified here.
+climb values. Phase 4 has been manually verified by the user; Phase 5 is
+offline-tested only until you explicitly perform the first live AI test.
+
+## Phase 5: optional AI strategy
+
+The existing Lovat retrieval and normalization logic remains unchanged:
+
+```text
+six teams -> Lovat -> raw JSON -> normalized JSON -> compact LLM payload
+  -> explicit y -> OpenAI Responses API -> strict strategy schema
+  -> deterministic evidence-path verification -> report + usage
+```
+
+After local files are saved, the app asks `Generate AI strategy? [y/N]`.
+Enter or `n` stops successfully with **no OpenAI request**. Only `y` (case
+insensitive) authorizes the call. An OpenAI key is unnecessary for local scouting.
+Do not use a ChatGPT or Codex subscription token as an API key.
+
+Add these lines to your existing local `.env` (do not replace your Lovat token):
+
+```dotenv
+OPENAI_API_KEY=your_openai_api_key_here
+OPENAI_MODEL=gpt-6-sol
+OPENAI_REASONING_EFFORT=medium
+OPENAI_VERBOSITY=low
+MATCH_EVENT=2026 Beach Blitz
+MATCH_EVENT_HAS_OCCURRED=false
+```
+
+Replace the API key placeholder privately. `MATCH_EVENT` is optional context,
+not an API filter. If omitted, event is null and the report uses a generic FRC
+title. No tournament name is hard-coded in the client or prompt. Red is our
+alliance for this phase; `ourAlliance` is represented in matchContext. Neither
+source coverage nor sample counts are claimed to be known.
+
+Defaults are **gpt-6-sol**, **medium** reasoning, **low** verbosity. The model
+default is defined once in Python. All three settings can be changed in `.env`.
+The request explicitly uses Standard processing (`service_tier="default"`),
+no external tools, no web search, no Pro reasoning, and `store=False`. Each
+confirmed generation makes at most one request: SDK retries are disabled, with
+a 120-second timeout and an 8,000-output-token ceiling (including reasoning).
+An incomplete answer fails clearly rather than making a paid repair request.
+API failures/refusals/invalid schemas preserve local scouting and previous AI
+files. Previous AI output may be stale after any skipped/failed generation.
+
+### Payload and evidence
+
+`llm_payload.py` sends normalized performance, all tendency selections as
+percentages, team-specific warnings/errors, and shared match context. It does
+not send raw responses, terminal history, Git data, environment variables,
+credentials, repeated interpretation notes, or redundant proportion/percent
+pairs. Ties remain visible in full distributions; primary shortcuts are omitted.
+Raw and Phase 4 strategy files remain complete and unchanged by compression.
+
+`strategy_prompt.py` supplies interpretation and reasoning rules once, in a
+stable developer message before the dynamic payload. The SDK uses an explicit
+cache breakpoint at that static message and explicit cache mode, without padding
+or a cache-hit guarantee. Only the compact payload is dynamic scouting context.
+
+`strategy_schema.py` defines strict Pydantic models. The response contains:
+alliance summaries, exactly three friendly robot assignments, autonomous and
+teleop plans, opponent threats, defensive assignments, endgame, risks, and a
+short drive-team quick plan. Each reasoning section has evidence references.
+Team membership and defense assignment direction are checked locally.
+
+Evidence contains a team number, a metric path relative to its submitted team
+object, and why it matters. The model supplies **no evidence value**. Python
+resolves each value from the exact payload, verifies its alliance, and labels
+invalid or unavailable references. It never treats null as zero or as evidence
+of capability. Defense assignments require available references for both teams.
+
+Verification establishes that a cited value exists, **not that a recommendation
+logically follows from it**. Prose remains model-generated and needs drive-team
+review; this is not a general hallucination-proof or tactical-correctness check.
+The prompt forbids copying numerical statistics into prose, invented paths,
+capabilities, routes, field locations, and win probabilities. Invalid references
+produce warnings and remain explicitly unverified. If evidence warnings exist,
+the report withholds the actionable quick plan pending review; the draft remains
+available in the structured file. No second formatting or repair call is made.
+
+### Generated files and usage
+
+All files are in Git-ignored `output/`:
+
+| File | Contents |
+| --- | --- |
+| `raw_match_data.json` | Complete existing raw six-team result |
+| `strategy_match_data.json` | Complete Phase 4 normalized result |
+| `llm_payload.json` | Exact non-secret dynamic JSON object used for AI input |
+| `llm_strategy.json` | Schema-validated model draft, annotated evidence, verification warnings, payload hash |
+| `strategy_report.txt` | Deterministically formatted human-readable report |
+| `usage.json` | Model, response ID, time, payload hash, token totals, complete available API usage details |
+
+The first three files are saved before AI consent. The last three are replaced
+only after a parsed and assignment-validated response. API failure never deletes
+prior output. Files are written via temporary files and atomically replaced
+individually; a disk failure during multiple replacements may leave mixed file
+versions. The payload hash in AI output and usage can identify the associated
+payload. No fake report is substituted on failure.
+
+The terminal displays the report and available input, cached-input, output, and
+total tokens. Missing usage is reported as unavailable, never zero. Extra API
+usage details, including cache writes when provided, are retained in `usage.json`.
+No prices are hard-coded and no exact dollar cost is guessed. **OpenAI API billing
+is separate from ChatGPT subscriptions**, and pricing can change.
+
+Official implementation references:
+[Structured Outputs](https://developers.openai.com/api/docs/guides/structured-outputs),
+[GPT-6 Sol](https://developers.openai.com/api/docs/models/gpt-6-sol),
+[prompt caching](https://developers.openai.com/api/docs/guides/prompt-caching),
+and [API pricing](https://developers.openai.com/api/docs/pricing).
+
+### First live test (run it yourself)
+
+```sh
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python main.py
+```
+
+Planned test teams: Red 7447 / 9408 / 2601; Blue 4123 / 4415 / 5124. These are
+examples only, never runtime hard-coded teams. Enter `y` only when ready for
+one billable API call. No live OpenAI test is performed during implementation.
 
 ## Files
 
-- `main.py`: loads `.env`, prompts for teams, retrieves the match, and prints both representations.
+- `main.py`: loads `.env`, prompts for teams, retrieves the match, and saves both representations to JSON files.
 - `strategy_data.py`: pure normalization functions and interpretation notes; no API requests.
+- `llm_payload.py`: compact normalized payload and configurable context.
+- `strategy_prompt.py`: stable interpretation and strategic reasoning instructions.
+- `strategy_schema.py`: strict response models and alliance-membership checks.
+- `strategy_llm.py`: one Responses request, safe errors, and usage extraction.
+- `evidence_verifier.py`: source-path resolution and evidence warnings.
+- `strategy_report.py`: deterministic report and usage display.
+- `ai_workflow.py`: opt-in generation and output file handling.
+- `data_safety.py`: credential checks before sending/saving AI data.
 - `lovat_client.py`: reusable authenticated client and readable API errors.
-- `requirements.txt`: the two runtime dependencies.
-- `.env.example`: token placeholder for local setup.
-- `.gitignore`: excludes local credentials, environments, and Python caches.
+- `requirements.txt`: requests, python-dotenv, the official OpenAI SDK, and Pydantic for strict response models.
+- `.env.example`: credential placeholders and configurable model/match settings.
+- `.gitignore`: excludes local credentials, environments, Python caches, and generated output.
 - `test_lovat_client.py`: offline checks using fake responses, never live tokens.
 - `test_main.py`: offline input, six-team retrieval, failure-continuation, and output checks.
 - `test_strategy_data.py`: offline normalization, missing data, tendencies, and raw-preservation checks.
+- `test_phase5.py`: offline payload, SDK, schema, evidence, report, usage, consent, and failure tests.
 
 Run offline checks after installing dependencies:
 

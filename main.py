@@ -1,4 +1,4 @@
-"""Collect six teams and display their raw Lovat data by alliance."""
+"""Collect six teams and save their raw and strategy data as readable JSON."""
 
 import json
 import sys
@@ -8,6 +8,25 @@ from dotenv import load_dotenv
 
 from lovat_client import LovatAPIError, LovatClient
 from strategy_data import build_strategy_match_data
+from ai_workflow import run_ai_phase
+from data_safety import DataSafetyError, ensure_no_credentials
+
+
+OUTPUT_DIR = Path(__file__).resolve().parent / "output"
+
+
+def save_match_data(raw_match_data, strategy_match_data):
+    """Save complete objects beside the project, regardless of launch directory."""
+    ensure_no_credentials(raw_match_data)
+    ensure_no_credentials(strategy_match_data)
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    for filename, data in (
+        ("raw_match_data.json", raw_match_data),
+        ("strategy_match_data.json", strategy_match_data),
+    ):
+        with (OUTPUT_DIR / filename).open("w", encoding="utf-8") as output_file:
+            json.dump(data, output_file, indent=2, ensure_ascii=False)
+            output_file.write("\n")
 
 
 def prompt_for_teams():
@@ -74,11 +93,18 @@ def main():
 
     raw_match_data = get_match_analysis(client, alliances["red"], alliances["blue"])
     strategy_match_data = build_strategy_match_data(raw_match_data)
-    print("================ RAW LOVAT DATA ================")
-    print(json.dumps(raw_match_data, indent=2, ensure_ascii=False))
-    print("================ STRATEGY DATA ==================")
-    print(json.dumps(strategy_match_data, indent=2, ensure_ascii=False))
-    return 0
+    try:
+        save_match_data(raw_match_data, strategy_match_data)
+    except (OSError, DataSafetyError):
+        print("Error: Could not save match data. Check output/ permissions and disk space.", file=sys.stderr)
+        return 1
+    print("Saved raw data to output/raw_match_data.json")
+    print("Saved strategy data to output/strategy_match_data.json")
+    try:
+        return run_ai_phase(strategy_match_data, OUTPUT_DIR)
+    except (OSError, ValueError, DataSafetyError):
+        print("Error: Could not prepare or save AI files. Check data validity, output/ permissions and disk space. No automatic retry was made.", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
