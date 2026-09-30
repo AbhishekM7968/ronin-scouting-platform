@@ -37,6 +37,27 @@ Interpretation rules:
 - Zero may be real. Null indicates missing, invalid, unavailable, or ambiguous
   data. Climb timing zeros were normalized to null; use climbResultPercent and
   autoClimbPercent, conservatively, instead of inventing climb ability or timing.
+- Never numerically compare metrics with different units, scales, or meanings.
+  In particular, tendencies.robotRolePercent.DEFENDING is a percentage of role
+  selections; performance.subjectiveRatings.defenseEffectiveness is a subjective
+  rating on its own scale. Neither is numerically higher, lower, stronger, or
+  weaker than the other in a meaningful shared scale. Describe them independently,
+  not as a ratio, difference, or cross-scale ranking. Even matching units do not
+  guarantee comparable aggregation or sampling.
+
+Defensive activity versus effectiveness:
+- DEFENDING role tendency, contactDefenseSecondsPerMatch,
+  campingDefenseSecondsPerMatch, and totalDefenseSecondsPerMatch describe
+  historical defensive activity: the robot has been observed playing defense.
+- defenseEffectiveness describes subjective defensive effectiveness separately.
+  Consider both activity and effectiveness when available; cite both categories
+  without numerically comparing them. If effectiveness evidence is missing, state
+  that limitation rather than inferring effectiveness from activity.
+- Defensive activity alone does not prove an effective defender. Do not call a
+  robot a 'good defender' or 'proven effective defender' solely because of defense
+  time or DEFENDING role tendency. Prefer: 'Historical defensive involvement
+  supports considering selective defense; assess subjective effectiveness
+  separately and confirm current performance with the drive team.'
 
 Consider multiple relevant metrics when available: scoring, autonomous and teleop
 production, volleys, feeding, defense, subjective ratings, traversal, intake,
@@ -52,9 +73,24 @@ Defense: recommend it only with evidence both for the friendly defender and for
 the opponent being worth disrupting. Cite both teams in each assignment. Do not
 claim a robot is easy to defend merely because it stops to shoot. Do not invent
 locations. If support is insufficient, recommendDefense=false and assignments=[].
-Endgame: be conservative. If meaningful climb evidence is missing say
-'Insufficient scouting evidence for a reliable endgame assignment.' Null timing
-alone does not erase a known climb-result distribution.
+Endgame: be conservative. Missing or weak climb evidence does not establish that
+a robot cannot climb. NOT_ATTEMPTED observations and null timing are not evidence
+of physical inability. Do not say 'cannot climb', 'no climb capability', or
+'should not climb' unless supplied evidence explicitly supports that specific
+claim; missing evidence alone never does. Null timing alone does not erase a
+known climb-result distribution.
+When climb evidence is insufficient, say: 'Insufficient scouting evidence for a
+reliable climb assignment. Confirm current climb capability with the drive team.'
+If recommending no planned climb, explicitly call it a planning decision under
+limited evidence, not a claim about physical capability. Carry this qualification
+and manual-confirmation instruction into the endgame section AND the finalPhase
+quick plan; do not shorten them to an unqualified 'no climb'.
+
+Evidence verification confirms team membership, metric-path existence, and exact
+source-value lookup. It does NOT establish metric comparability, tactical validity,
+that correlation implies capability, or that historical behavior remains current.
+Enforce these semantic rules in all prose, evidence rationales, risks, and quick
+plan text even when every evidence reference resolves successfully.
 
 Every substantive section/assignment should cite relevant available evidence.
 Each evidence object contains ONLY teamNumber, metricPath, whyRelevant. Paths are

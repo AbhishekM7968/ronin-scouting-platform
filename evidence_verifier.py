@@ -1,4 +1,10 @@
-"""Verify source references, not the truth of the model's strategic reasoning."""
+"""Verify team membership, metric paths, and exact source-value lookup.
+
+Successful verification does not establish that metrics have comparable scales,
+that tactical inferences are valid, that correlation implies capability, or that
+historical behavior remains current. strategy_prompt.py supplies those semantic
+rules; this verifier is not a semantic validator of model-generated prose.
+"""
 
 from copy import deepcopy
 
