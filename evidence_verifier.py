@@ -50,25 +50,45 @@ def verify_strategy_evidence(strategy, payload):
         if not isinstance(value, dict):
             return value
         result = {}
+        issues = []
         for key, item in value.items():
             if key == "evidence":
                 result[key] = [resolve_evidence(ref, payload) for ref in item]
                 for ref in result[key]:
                     if ref["status"] != "verified":
-                        warnings.append(f"{location}: team {ref['teamNumber']} / {ref['metricPath']}: {ref['issue']}")
+                        issues.append(f"team {ref['teamNumber']} / {ref['metricPath']}: {ref['issue']}")
                 if not any(ref["status"] == "verified" for ref in result[key]):
-                    warnings.append(f"{location}: no available verified evidence; conclusions require review.")
+                    issues.append("no available verified evidence; conclusions require review.")
             else:
                 result[key] = walk(item, f"{location}.{key}")
+        if "evidence" in result:
+            result["verificationIssues"] = issues
+            warnings.extend(f"{location}: {issue}" for issue in issues)
         return result
 
     annotated = walk(strategy, "strategy")
     for assignment in annotated["robotAssignments"]:
         if not any(ref["teamNumber"] == assignment["teamNumber"] and ref["status"] == "verified"
                    for ref in assignment["evidence"]):
-            warnings.append(f"Team {assignment['teamNumber']} assignment lacks available evidence for that robot.")
+            issue = f"Team {assignment['teamNumber']} assignment lacks available evidence for that robot."
+            assignment["verificationIssues"].append(issue)
+            warnings.append(issue)
     for assignment in annotated["defensivePlan"]["assignments"]:
         supported = {ref["teamNumber"] for ref in assignment["evidence"] if ref["status"] == "verified"}
         if not {assignment["defenderTeamNumber"], assignment["targetTeamNumber"]} <= supported:
-            warnings.append("Defense assignment lacks available evidence for both defender and target.")
+            issue = "Defense assignment lacks available evidence for both defender and target."
+            assignment["verificationIssues"].append(issue)
+            warnings.append(issue)
     return annotated, warnings
+
+
+def has_evidence_issues(value):
+    """Check one section (including child assignments), not global warnings."""
+    if isinstance(value, list):
+        return any(has_evidence_issues(item) for item in value)
+    if isinstance(value, dict):
+        return bool(value.get("verificationIssues")) or any(
+            has_evidence_issues(item) for key, item in value.items()
+            if key != "verificationIssues"
+        )
+    return False

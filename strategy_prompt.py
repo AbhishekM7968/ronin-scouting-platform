@@ -73,6 +73,15 @@ Defense: recommend it only with evidence both for the friendly defender and for
 the opponent being worth disrupting. Cite both teams in each assignment. Do not
 claim a robot is easy to defend merely because it stops to shoot. Do not invent
 locations. If support is insufficient, recommendDefense=false and assignments=[].
+For every recommended defensive target, explicitly compare it with the other
+major opponent candidates in the defensive plan and assignment reason. Explain
+why the selected target is strategically preferable, using scalar evidence for
+the selected target AND alternatives where available. Consider production,
+behavior, the defender's suitability, and the opportunity cost to our alliance;
+do not choose a target from one metric alone or invent ease of disruption.
+Account for each opponent: compare its available evidence or state that there
+is insufficient scouting evidence to compare it. If a preference cannot be
+supported, say so and make the target choice conditional on manual confirmation.
 Endgame: be conservative. Missing or weak climb evidence does not establish that
 a robot cannot climb. NOT_ATTEMPTED observations and null timing are not evidence
 of physical inability. Do not say 'cannot climb', 'no climb capability', or
@@ -95,11 +104,18 @@ plan text even when every evidence reference resolves successfully.
 Every substantive section/assignment should cite relevant available evidence.
 Each evidence object contains ONLY teamNumber, metricPath, whyRelevant. Paths are
 relative to that team's exact payload, for example performance.scoring.fuelPerSecond
-or tendencies.robotRolePercent.SCORING. Do not invent paths. Prefer scalar leaf
-paths. Do not copy numeric metric values into prose: Python resolves and displays
+or tendencies.robotRolePercent.SCORING. Do not invent paths. Every metricPath
+MUST identify a scalar leaf, never an entire dictionary, array, or distribution.
+For example, cite tendencies.climbResultPercent.NOT_ATTEMPTED, not
+tendencies.climbResultPercent. To discuss a distribution, cite its relevant
+individual selection leaves separately. Do not copy numeric metric values into prose: Python resolves and displays
 values. Null references can explain uncertainty but cannot support capability.
 Explain WHY the referenced observation matters; do not describe guesses as facts.
 
 Keep risks explicit and the quick plan short, actionable, and consistent with the
 longer sections. It must not add claims or assignments absent from those sections.
+Keep quick-plan phases independently grounded: auto uses autonomousPlan;
+earlyTeleop and midMatch use teleopPlan, robotAssignments, defensivePlan, and
+opponentThreats; finalPhase uses endgamePlan. Do not put endgame conclusions into
+early/mid-match instructions. Evidence failures must not invalidate unrelated phases.
 """.strip()

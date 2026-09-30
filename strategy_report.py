@@ -2,6 +2,8 @@
 
 import json
 
+from evidence_verifier import has_evidence_issues
+
 
 UNITS = {
     "estimatedTotalPointsPerMatch": "estimated points/match",
@@ -48,42 +50,53 @@ def format_report(strategy, payload, warnings):
         lines += ["", "REVIEW REQUIRED — evidence issues; do not treat all recommendations as supported."]
         lines += ["- " + warning for warning in warnings]
 
-    def section(title, text, evidence):
+    def section(title, text, node):
+        if has_evidence_issues(node):
+            text = "Withheld pending evidence review for this section; see structured JSON for the unverified draft."
         lines.extend(["", title, text, "Source evidence (values resolved by Python):"])
-        lines.extend(evidence_lines(evidence))
+        lines.extend(evidence_lines(node["evidence"]))
 
     summary = strategy["matchSummary"]
     section("ALLIANCE OVERVIEW", "\n".join(summary[key] for key in (
-        "ourAllianceSummary", "opponentAllianceSummary", "keyStrategicDynamic")), summary["evidence"])
+        "ourAllianceSummary", "opponentAllianceSummary", "keyStrategicDynamic")), summary)
     for assignment in strategy["robotAssignments"]:
         section(f"ROBOT ASSIGNMENT: {assignment['teamNumber']} — {assignment['role']}",
-                assignment["reason"], assignment["evidence"])
+                assignment["reason"], assignment)
     auto = strategy["autonomousPlan"]
-    section("AUTONOMOUS", auto["plan"], auto["evidence"])
+    section("AUTONOMOUS", auto["plan"], auto)
     lines += ["Manual check: " + check for check in auto["manualChecksRequired"]]
     path_check = "Autonomous path coordination must be confirmed manually because path data is not currently available."
     if path_check not in auto["manualChecksRequired"]:
         lines.append("Manual check: " + path_check)
-    section("TELEOP", strategy["teleopPlan"]["plan"], strategy["teleopPlan"]["evidence"])
+    section("TELEOP", strategy["teleopPlan"]["plan"], strategy["teleopPlan"])
     for threat in strategy["opponentThreats"]:
         section(f"OPPONENT THREAT: {threat['teamNumber']}",
-                threat["threat"] + "\n" + threat["whyItMatters"], threat["evidence"])
+                threat["threat"] + "\n" + threat["whyItMatters"], threat)
     defense = strategy["defensivePlan"]
-    section("DEFENSIVE PLAN", defense["plan"], defense["evidence"])
+    section("DEFENSIVE PLAN", defense["plan"], defense)
     for assignment in defense["assignments"]:
         section(f"Consider {assignment['defenderTeamNumber']} defending {assignment['targetTeamNumber']}",
-                assignment["reason"], assignment["evidence"])
+                assignment["reason"], assignment)
     endgame = strategy["endgamePlan"]
-    section("ENDGAME", endgame["plan"], endgame["evidence"])
-    lines += ["Limitation: " + limitation for limitation in endgame["limitations"]]
+    section("ENDGAME", endgame["plan"], endgame)
+    if not has_evidence_issues(endgame):
+        lines += ["Limitation: " + limitation for limitation in endgame["limitations"]]
     lines += ["", "RISKS / UNCERTAINTY"] + ["- " + risk for risk in strategy["risksAndUncertainty"]]
     lines += ["", "DRIVE TEAM QUICK PLAN"]
-    if warnings:
-        lines.append("Withheld pending evidence review; see structured JSON for the unverified model draft.")
-    else:
-        for label, key in (("AUTO", "auto"), ("EARLY TELEOP", "earlyTeleop"),
-                           ("MID MATCH", "midMatch"), ("FINAL PHASE", "finalPhase")):
-            lines += [label + ": " + strategy["driveTeamQuickPlan"][key]]
+    # Fixed phase dependencies avoid guessing which global warning matters.
+    dependencies = {
+        "auto": ["autonomousPlan"],
+        "earlyTeleop": ["teleopPlan", "robotAssignments", "defensivePlan", "opponentThreats"],
+        "midMatch": ["teleopPlan", "robotAssignments", "defensivePlan", "opponentThreats"],
+        "finalPhase": ["endgamePlan"],
+    }
+    for label, key in (("AUTO", "auto"), ("EARLY TELEOP", "earlyTeleop"),
+                       ("MID MATCH", "midMatch"), ("FINAL PHASE", "finalPhase")):
+        affected = [section for section in dependencies[key] if has_evidence_issues(strategy[section])]
+        if affected:
+            lines.append(label + ": Withheld pending evidence review of " + ", ".join(affected) + ".")
+        else:
+            lines.append(label + ": " + strategy["driveTeamQuickPlan"][key])
     return "\n".join(lines) + "\n"
 
 
