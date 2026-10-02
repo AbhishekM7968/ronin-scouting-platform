@@ -435,3 +435,31 @@ gh repo create lovat-ai --private --source=. --remote=origin --push
 Before every commit, inspect `git diff --cached --name-only` and
 `git diff --cached` locally to ensure `.env` and secrets are not staged.
 Never change the repository to public without explicit authorization.
+
+### Phase 6A: isolated event-data discovery
+
+See [the discovery worksheet](discovery/PHASE6_LOVAT_EVENT_DISCOVERY.md) for the
+verified endpoint inventory, unanswered event-filter questions, exact DevTools
+workflow, and inspector commands. `inspect_lovat_event_data.py` accepts known
+category/breakdown routes or an exact observed GET URL; it does not guess routes
+or integrate data into Phase 5. Sanitized samples go to ignored
+`discovery/samples/`. No OpenAI call is involved.
+
+
+Phase 6A.1 adds read-only source inspection:
+
+```sh
+.venv/bin/python inspect_lovat_event_data.py --tournament-source
+```
+
+For a locally saved, credential-free dashboard JS file:
+
+```sh
+.venv/bin/python inspect_lovat_frontend.py discovery/frontend/dashboard.js
+```
+
+Frontend files under `discovery/frontend/` are ignored by Git. The helper searches
+text only, never executes it, and treats nearby methods/properties as unverified
+hints. Dashboard selection is now confirmed to affect the same category/breakdown
+URLs; how Lovat writes that selection remains NOT VERIFIED. See the worksheet
+for exact capture steps. No setter or Phase 5 integration is included.

@@ -4,3 +4,8 @@ __pycache__/
 .venv/
 venv/
 output/
+
+# Local Lovat discovery responses may contain private scouting information.
+discovery/samples/
+# Locally saved frontend bundles/snippets, never executed or committed.
+discovery/frontend/
