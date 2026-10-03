@@ -504,3 +504,21 @@ See [Phase 6C schema and derivation rules](discovery/PHASE6C_CURRENT_EVENT.md) f
 counts, conservative timeline pairing, evidence traceability and the measured
 60.1% minified size reduction on the saved 7447 sample. Playoff identity mapping
 remains unresolved. No event-wide performance averages or AI integration exist.
+
+## Offline Phase 6D payloads
+
+Phase 6D adds a separate six-team historical/current-event package builder and
+strict evidence resolver. It does not change the live Phase 5 workflow or make
+API calls. Variant 1 retains all reports, raw metrics, explicit notes and named
+timelines, while Python reconstructs omitted non-disagreement comparisons.
+
+See [Phase 6D documentation](discovery/PHASE6D_LLM_PAYLOAD.md) for the package
+schema, offline example, evidence boundaries, and approximate token measurements.
+After creating a saved package with that example, measure it with:
+
+```bash
+.venv/bin/python measure_strategy_payload.py output/combined_llm_package.json
+```
+
+Token counting is optional and requires an already-installed tokenizer and cached
+vocabulary. No tokenizer dependency or model-context limit has been added.
