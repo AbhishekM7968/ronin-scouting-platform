@@ -484,3 +484,23 @@ null identity/count and an error until their identity mapping is verified.
 Exit 2 means a saved partial result; exit 0 means retrieval complete for the
 supplied schedule. Neither missing data nor zero-filled metrics establish robot
 capability. Private live samples remain Git-ignored.
+
+## Phase 6C: prepare compact current-event evidence offline
+
+```sh
+.venv/bin/python prepare_current_event.py output/current_event/2026caoec-team-7447.json --scouting-team 7447
+```
+
+This reads saved Phase 6B data and writes a separate `*-strategy.json` plus a
+hashed audit snapshot under ignored `output/current_event/`. It preserves all
+reports and metric objects, raw numeric autoPath codes, missing/null/zero values,
+provenance, disagreements and partial errors. Scouter UUID/name and permissions
+remain audit-only. Timeline derivation uses `defendingWindows`, not an inferred
+contact-defense label. No fetch, source-setting write, OpenAI call, historical
+blending or Phase 5 change occurs. Omit `--scouting-team` if the scouting source
+team is unknown; it is never inferred from the robot number.
+
+See [Phase 6C schema and derivation rules](discovery/PHASE6C_CURRENT_EVENT.md) for
+counts, conservative timeline pairing, evidence traceability and the measured
+60.1% minified size reduction on the saved 7447 sample. Playoff identity mapping
+remains unresolved. No event-wide performance averages or AI integration exist.
