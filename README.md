@@ -461,5 +461,26 @@ For a locally saved, credential-free dashboard JS file:
 Frontend files under `discovery/frontend/` are ignored by Git. The helper searches
 text only, never executes it, and treats nearby methods/properties as unverified
 hints. Dashboard selection is now confirmed to affect the same category/breakdown
-URLs; how Lovat writes that selection remains NOT VERIFIED. See the worksheet
+URLs; a captured dashboard Save verifies POST `/v1/manager/settings/tournamentsource`
+with `{"tournaments":["2026cabl"]}` for Beach Blitz only. The ALL payload and
+user/team/session scope remain NOT VERIFIED. See the worksheet
 for exact capture steps. No setter or Phase 5 integration is included.
+
+## Phase 6B: current-event reports (independent)
+
+```sh
+.venv/bin/python fetch_current_event.py --tournament 2026caoec --team 7447 --include-notes
+```
+
+Saves `output/current_event/2026caoec-team-7447.json` with scheduled team matches,
+separate raw scout headers/metrics, raw and decoded timelines, exact returned
+report counts, and optional notes matched to the full event/match/robot identity.
+No historical blending, source-setting changes, or OpenAI calls occur. `main.py`
+and Phase 5 are unchanged. See [Phase 6B details](discovery/PHASE6B_CURRENT_EVENT.md)
+for the structure, verified endpoints, preservation rules and live results.
+
+Qualification matchType 0 is verified. Other types remain in the output with
+null identity/count and an error until their identity mapping is verified.
+Exit 2 means a saved partial result; exit 0 means retrieval complete for the
+supplied schedule. Neither missing data nor zero-filled metrics establish robot
+capability. Private live samples remain Git-ignored.

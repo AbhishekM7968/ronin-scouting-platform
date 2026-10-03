@@ -23,7 +23,7 @@ establish how selection is stored or written.
 | Event-specific category data | VERIFIED | Same category URL for Team 7447 | Dashboard selection affects response; mechanism NOT VERIFIED | ALL: historical values; Beach Blitz only: all zeros (user-confirmed live observation) | Verifies selection-dependent behavior only, not a programmatic event filter or sample coverage. |
 | Event-specific breakdown data | VERIFIED | Same breakdown URL for Team 7447 | Dashboard selection affects response; mechanism NOT VERIFIED | ALL: distributions; Beach Blitz only: {} | Saved HTTP 200 samples corroborate user-confirmed selection context. |
 | Tournament-source read route observed | VERIFIED | GET `/v1/manager/settings/tournamentsource` | Read semantics and returned schema NOT VERIFIED | No saved response for this route yet | User observed the GET in Network; dedicated read-only inspector added. |
-| Tournament-source write mechanism | NOT VERIFIED | No method, route or body established | Unknown | Unknown | No local frontend bundle found; no setter or write requests implemented. |
+| Tournament-source write mechanism | VERIFIED | POST `/v1/manager/settings/tournamentsource` | Captured JSON payload: `{"tournaments":["2026cabl"]}` | HTTP 200 OK | Observed dashboard Save action on 2026-10-02; no programmatic setter implemented. Scope and ALL payload remain NOT VERIFIED. |
 | Observed flag request | NOT VERIFIED | Observed shape: GET `/v1/analysis/flag/team/{team_number}?tournamentKey=...&flags=...` | tournamentKey appears in observed URL | Response not inspected | Route shape was observed, but exact flags values and filtering semantics are unknown. Do not execute this placeholder. |
 | Match-level scouting records and match identifiers | NOT VERIFIED | Unknown; inspect match/history view | Unknown | Match number, match ID, team/event IDs unknown | Check whether records are per match, per scout submission, or already aggregated. |
 | Scout notes | NOT VERIFIED | Unknown; inspect notes view | Unknown | Note text, match association, author and timestamp unknown | Notes may contain private information; review before sharing samples. |
@@ -146,7 +146,8 @@ URLs. Local samples inspected: `all-tournaments-category-20261002T084952246479Z.
 settings response. Sample filenames alone do not prove the active UI setting;
 that context comes from the user's live observation.
 
-**NOT VERIFIED:** source persistence, scope (user/team/session), write method,
+**Initial local-only investigation (superseded by the browser evidence below):**
+source persistence, scope (user/team/session), write method,
 endpoint and body. No Lovat frontend JS, HTML or source map was found in the
 project, excluding dependencies/Git. Discovery samples contain analysis responses,
 not dashboard code. Browser caches/profiles were not inspected. There is no exact
@@ -204,7 +205,8 @@ implementation. A successful read still does not verify how writes work.
 
 These steps distinguish POST/PUT/PATCH to the same route, another endpoint,
 local/session storage, cookie/session state, query/body on another request, or
-another mechanism. All remain **NOT VERIFIED** until supported by captured evidence.
+another mechanism. The POST mechanism is now **VERIFIED** by the browser evidence below; other
+possible state mechanisms and scope remain **NOT VERIFIED**.
 
 ### Search a saved frontend file safely
 
@@ -225,3 +227,43 @@ Possible credential-bearing windows are suppressed completely and known secrets
 are redacted before display. Supply only credential-free code: automated detection
 cannot recognize every arbitrary secret. The helper does not print input file
 paths or raw filesystem errors. All saved frontend artifacts stay Git-ignored.
+
+
+## Browser verification — 2026-10-02
+
+This section supersedes the earlier local-only write-mechanism uncertainty.
+Inspection was performed on the signed-in Lovat Settings page, dashboard version
+26.0.4 / build 36, using ordinary UI actions and Chrome DevTools Network.
+
+| Evidence | Status | Observation |
+| --- | --- | --- |
+| Initial scouting-source state | VERIFIED | Use data from tournaments: 1020 tournaments; the selection view displayed checked tournaments and Deselect all. |
+| Beach Blitz save method and endpoint | VERIFIED | POST `https://api.lovat.app/v1/manager/settings/tournamentsource`; HTTP 200 OK. |
+| Beach Blitz save request payload | VERIFIED | DevTools Payload displayed `{tournaments: ["2026cabl"]}`. JSON representation: `{"tournaments":["2026cabl"]}`. |
+| Saved UI state | VERIFIED | Use data from tournaments displayed 2026 Beach Blitz after Save. |
+| Restoration | VERIFIED | Select all → Save restored Use data from tournaments to 1020 tournaments. |
+| Separate event setting | VERIFIED | At tournament remained 2026 Beach Blitz throughout; it was not edited. |
+| ALL request body | NOT VERIFIED | Restoration succeeded in the UI, but its exact request payload was not captured. Do not assume an empty array, ALL sentinel, or full key list. |
+| Persistence and concurrency scope | NOT VERIFIED | It is not established whether selection applies per user, team, token or browser session, or whether other scouts/analysts share it. |
+| Server storage implementation | NOT VERIFIED | A successful POST establishes a backend write interaction, not its database schema or any local caching details. |
+
+The save request was selected from the Network entries generated by the actual
+Beach Blitz source-selection Save action. Its General section showed POST and
+200 OK; its Payload tab showed the tournaments array above. This was not inferred
+from a route name or frontend search. No speculative request was sent, no setter
+was added, and no Phase 5 or OpenAI calls were made. Credentials and full headers
+are excluded from this evidence record.
+
+Next discovery, before integration: capture the exact ALL Save payload and the
+GET source response in both states; establish selection scope and persistence.
+Changing a shared source setting could affect concurrent readers, so reliable
+historical/current-event retrieval must not assume isolated per-request filters.
+
+## Phase 6B follow-up
+
+The earlier NOT VERIFIED rows for match records, report counts, timestamps,
+notes and auto paths are superseded by the scoped evidence in
+[Phase 6B current-event ingestion](PHASE6B_CURRENT_EVENT.md). It documents the
+newly supplied verified GET routes and the 7447/2026caoec live validation.
+Freshness, externalReports semantics, aggregate denominators and source-setting
+scope remain NOT VERIFIED. There is no strategy integration or source setter.
