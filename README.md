@@ -522,3 +522,26 @@ After creating a saved package with that example, measure it with:
 
 Token counting is optional and requires an already-installed tokenizer and cached
 vocabulary. No tokenizer dependency or model-context limit has been added.
+
+## Phase 6E combined strategy dry-run
+
+Historical-only `python main.py` keeps its existing behavior. The new explicit
+combined mode reads saved data and defaults to dry-run, with no API calls:
+
+```bash
+.venv/bin/python main.py --mode combined \
+  --historical-input output/llm_payload.json \
+  --current-event 7447=output/current_event/2026caoec-team-7447-strategy.json \
+  --tournament 2026caoec --dry-run
+```
+
+It saves the exact request, instructions, schema, payload and measurements under
+`output/combined/`. Repeat `--current-event TEAM=FILE` for additional prepared Phase
+6C files; absent teams remain explicitly `notRequested`. The sample command is
+Orange County context, not Beach Blitz current-event scouting.
+
+Future paid execution requires `--generate`, a cached tokenizer, an explicit input
+budget, successful preflight and a separate `y` consent. No paid validation has
+occurred. See [Phase 6E workflow and limitations](discovery/PHASE6E_COMBINED_STRATEGY.md)
+before attempting it; published model limits are now documented there, while live
+request acceptance remains untested.

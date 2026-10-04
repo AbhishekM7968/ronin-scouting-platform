@@ -107,5 +107,46 @@ def main():
         return 1
 
 
+def cli(argv=None):
+    """No-argument behavior stays historical; combined mode reads prepared files only."""
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=("historical", "combined"), default="historical")
+    parser.add_argument("--historical-input", type=Path, help="Saved Phase 5 llm_payload.json")
+    parser.add_argument("--current-event", action="append", default=[], metavar="TEAM=FILE",
+                        help="Saved Phase 6C snapshot; use TEAM=unavailable for an explicit failure")
+    parser.add_argument("--tournament", help="Target tournament key for combined mode")
+    parser.add_argument("--event-name", help="Optional matching display name; otherwise use tournament key")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="Prepare only; default for combined mode")
+    mode.add_argument("--generate", action="store_true", help="Request a consent prompt after successful preflight")
+    parser.add_argument("--encoding", help="Optional locally cached tokenizer encoding")
+    parser.add_argument("--max-input-tokens", type=int)
+    parser.add_argument("--max-request-bytes", type=int)
+    args = parser.parse_args(argv)
+    if args.mode == "historical":
+        if any((args.historical_input, args.current_event, args.tournament, args.event_name,
+                args.dry_run, args.generate, args.encoding, args.max_input_tokens is not None,
+                args.max_request_bytes is not None)):
+            parser.error("Combined-only options require --mode combined; historical mode retains its existing consent flow.")
+        return main()
+    if not args.historical_input or not args.tournament:
+        parser.error("Combined mode requires --historical-input and --tournament.")
+    load_dotenv(Path(__file__).resolve().parent / ".env")
+    from combined_ai_workflow import run_combined_phase, load_event_files
+    try:
+        historical = json.loads(args.historical_input.read_text())
+        # Do not carry a Beach Blitz display label into an Orange County sample run.
+        historical["matchContext"]["event"] = args.event_name or args.tournament
+        historical["matchContext"]["eventHasOccurred"] = None  # Not established by these saved files.
+        return run_combined_phase(historical, load_event_files(args.current_event), args.tournament,
+                                  OUTPUT_DIR / "combined", dry_run=not args.generate,
+                                  encoding=args.encoding, max_input_tokens=args.max_input_tokens,
+                                  max_request_bytes=args.max_request_bytes)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError, DataSafetyError):
+        print("Error: Combined preflight could not prepare/save valid data. Check input files and configuration. No automatic retry was made.", file=sys.stderr)
+        return 1
+
+
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(cli())
