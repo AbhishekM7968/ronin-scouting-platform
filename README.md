@@ -545,3 +545,30 @@ budget, successful preflight and a separate `y` consent. No paid validation has
 occurred. See [Phase 6E workflow and limitations](discovery/PHASE6E_COMBINED_STRATEGY.md)
 before attempting it; published model limits are now documented there, while live
 request acceptance remains untested.
+
+## Phase 6G combined semantic guardrails
+
+Combined prompt version `6G.prompt.1` requires a recommendation that materially
+uses a disputed current-event metric to acknowledge the same-match disagreement
+in that section's reasoning or assignment, not only in general risk notes. Raw
+report citations remain attributed observations. Accompany them with a separate
+`currentEventMatchDerived` status citation, plus separate performance min/max
+citations when available and relevant. Subjective ratings have disagreement
+status but no derived performance range. Never imply consensus, choose a winning
+scout, or average the conflicting observations. Carry uncertainty into dependent
+quick-plan recommendations.
+
+The combined glossary explicitly distinguishes total fuel output (scoring **and**
+feeding), scoring-specific and feeding-specific rates, feeding quantities, and
+subjective scout ratings. These meanings apply to reasoning and evidence rationales
+as well as assignments and quick plans. Raw report units and unknown meanings must
+not be inferred from field names.
+
+`test_phase6g_semantics.py` uses synthetic conflicting reports to verify raw
+citations, match-derived disagreement/range citations, their separate provenance,
+and prompt requirements. These deterministic tests do not prove model compliance:
+the existing verifier checks source facts and derivations, not whether free-text
+reasoning acknowledges a conflict or labels a metric correctly. No new semantic
+prose checker, aggregation, report selection, schema, or historical-only behavior
+is introduced. Existing saved Phase 6F requests and results are not rewritten by
+this prompt update; a future generation needs a newly reviewed preflight.
