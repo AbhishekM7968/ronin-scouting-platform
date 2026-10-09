@@ -572,3 +572,31 @@ reasoning acknowledges a conflict or labels a metric correctly. No new semantic
 prose checker, aggregation, report selection, schema, or historical-only behavior
 is introduced. Existing saved Phase 6F requests and results are not rewritten by
 this prompt update; a future generation needs a newly reviewed preflight.
+
+## Phase 7A competition output (offline)
+
+Generate a short drive-team view from the saved Phase 6G QM70 result:
+
+```bash
+.venv/bin/python competition_strategy_report.py output/phase6g/qm70-rematch/combined
+```
+
+This writes `competition_strategy_report.txt` and `competition_strategy.json`
+in that same ignored folder. It checks request identity and rechecks the saved
+evidence annotations locally; it never calls Lovat or a model. The original
+`combined_strategy_report.txt` and all Phase 6 artifacts remain unchanged.
+
+The quick plan uses the detailed renderer's suppression dependencies. Roles and
+threats come only from surviving annotated sections. At most two threats are
+shown in their existing model order, without inventing a new ranking. At most two
+verified autonomous manual checks are copied; endgame confirmation remains in the
+final-phase quick plan. Unverified global risk prose and detailed provenance are
+not copied. Cited, verified match-derived disagreements receive a compact warning.
+Long or technical instructions are withheld with a pointer to the detailed report,
+never cut in a way that could discard a qualification. This presentation does not
+add semantic verification or repair model strategy.
+
+Offline tests include synthetic suppression cases and the saved Phase 6G QM70
+regression, including byte-for-byte preservation of the detailed audit report.
+The two local live-fixture tests skip when the ignored Phase 6G files are absent;
+live scouting outputs are never committed as test fixtures.
