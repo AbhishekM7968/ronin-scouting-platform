@@ -135,6 +135,17 @@ class PlatformStore:
             self._event(db,'user.changed',uid)
         return self.get_user(uid)
 
+    def bootstrap_google_admin(self,subject):
+        """One-time operator provisioning for a previously verified Google subject."""
+        issuer='https://accounts.google.com'
+        uid=user_identity(issuer,subject)
+        with self._db(write=True) as db:
+            if db.execute('SELECT 1 FROM users LIMIT 1').fetchone() or db.execute("SELECT 1 FROM audit_events WHERE event='user.changed' LIMIT 1").fetchone():
+                raise StateConflict('Initial administrator setup is already completed or membership exists.')
+            db.execute('INSERT INTO users VALUES(?,?,?,?,?,?,?)',(uid,issuer,subject,'admin',1,1,1))
+            self._event(db,'user.changed',uid)
+        return self.get_user(uid)
+
     def update_member(self,actor_id,target_id,role,can_generate,active,expected_revision):
         """Admin-only changes to an already allowlisted member; never creates one."""
         if role not in ROLES or type(can_generate) is not bool or type(active) is not bool:

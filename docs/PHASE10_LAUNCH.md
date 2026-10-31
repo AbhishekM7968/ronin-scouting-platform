@@ -46,9 +46,9 @@ requires a tested shared relational-store migration.
 3. Verify backup and restoration of BOTH SQLite databases, owner run directories,
    Google connection state and server secrets. Existing local outputs have not been
    automatically assigned to users or migrated.
-4. Close the small race between checking a hardware snapshot in one SQLite store
-   and claiming a paid request in another; until then, do not claim production-ready
-   hardware-aware payment safety under concurrent hardware edits.
+4. Keep the hardware and platform databases on the same single-instance local
+   persistent disk. The snapshot check and paid claim now hold a hardware write
+   lock across the claim; do not use multiple replicas or a network filesystem.
 5. Authorize the private Google Sheet connection and verify actual response
    mappings, dates, idempotence and review with a consented test submission.
 6. Complete real iPhone Safari, Android Chrome and tablet tests: Scout Hub, external

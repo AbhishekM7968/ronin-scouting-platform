@@ -18,9 +18,9 @@ class ProductionTests(TestCase):
         self.tmp=TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)
         self.config=OIDCConfig('https://ronin.example','https://identity.example','offline-client','offline-secret')
         self.env={'LOVAT_TOKEN':'offline-fixture-value','OPENAI_API_KEY':'offline-fixture-value'}
-    def app(self):
+    def app(self,render_mode=False):
         with patch.dict('os.environ',self.env,clear=True),patch('socket.socket.connect',side_effect=AssertionError('No external I/O')):
-            return create_app(data_root=self.root/'data',config=self.config,trusted_proxies=('127.0.0.1',))
+            return create_app(data_root=self.root/'data',config=self.config,trusted_proxies=('127.0.0.1',),render_mode=render_mode)
     def request(self,app,path='/',**overrides):
         captured=[]
         env={'HTTP_HOST':'ronin.example','PATH_INFO':path,'QUERY_STRING':'','REQUEST_METHOD':'GET',
@@ -62,8 +62,57 @@ class ProductionTests(TestCase):
     def test_only_exact_host_and_allowlisted_proxy_can_assert_https(self):
         app=self.app()
         self.assertEqual(self.request(app,'/healthz',HTTP_HOST='evil.example')[0][0],'403 Forbidden')
-        for extra in ({'REMOTE_ADDR':'203.0.113.2'},{'HTTP_X_FORWARDED_PROTO':'http'},{'HTTP_X_FORWARDED_PROTO':'https,http'}):
-            self.assertEqual(self.request(app,'/healthz',**extra)[0][0],'403 Forbidden')
+        for extra in ({'REMOTE_ADDR':'203.0.113.2'},{'REMOTE_ADDR':'10.0.0.42'},{'HTTP_X_FORWARDED_PROTO':'http'},{'HTTP_X_FORWARDED_PROTO':'https,http'}):
+            self.assertEqual(self.request(app,'/auth/callback',**extra)[0][0],'403 Forbidden')
+        self.assertEqual(self.request(app,'/healthz',REMOTE_ADDR='10.0.0.42',HTTP_X_FORWARDED_PROTO='http')[0][0],'200 OK')
+
+    def test_health_exception_never_reaches_private_routes(self):
+        app=self.app()
+        for path in ('/readyz/','/healthz/extra','/auth/login','/'):
+            self.assertEqual(self.request(app,path,REMOTE_ADDR='10.0.0.42')[0][0],'403 Forbidden')
+
+    def test_private_peer_cannot_spoof_public_https_or_user(self):
+        app=self.app()
+        for path in ('/','/auth/login','/auth/callback'):
+            result,_=self.request(app,path,REMOTE_ADDR='10.2.3.4',HTTP_X_FORWARDED_PROTO='https',
+                                  HTTP_X_FORWARDED_HOST='ronin.example',HTTP_X_FORWARDED_USER='admin',
+                                  HTTP_FORWARDED='proto=https;host=ronin.example')
+            self.assertEqual(result[0],'403 Forbidden')
+            self.assertNotIn('Set-Cookie',result[1])
+
+    def test_private_peer_cannot_bypass_boundary_with_session_or_csrf_headers(self):
+        app=self.app()
+        result,_=self.request(app,'/',REMOTE_ADDR='10.2.3.4',QUERY_STRING='view=strategy',
+                              REQUEST_METHOD='POST',HTTP_X_FORWARDED_PROTO='https',
+                              HTTP_ORIGIN='https://ronin.example',
+                              HTTP_COOKIE='__Host-ronin_team=attacker-controlled',
+                              HTTP_X_FORWARDED_USER='admin')
+        self.assertEqual(result[0],'403 Forbidden')
+        self.assertNotIn('Set-Cookie',result[1])
+
+    def test_trusted_proxy_cannot_override_the_host_or_use_http(self):
+        app=self.app()
+        self.assertEqual(self.request(app,'/auth/login',HTTP_HOST='other.example',HTTP_X_FORWARDED_HOST='ronin.example')[0][0],'403 Forbidden')
+        self.assertEqual(self.request(app,'/auth/login',HTTP_X_FORWARDED_PROTO='http')[0][0],'403 Forbidden')
+
+    def test_render_private_caller_gets_no_identity_or_paid_access(self):
+        app=self.app(render_mode=True)
+        headers={'REMOTE_ADDR':'10.2.3.4','HTTP_X_FORWARDED_PROTO':'https',
+                 'HTTP_X_FORWARDED_USER':'admin','HTTP_FORWARDED':'proto=https',
+                 'ronin.user':{'id':'forged','role':'admin','can_generate':True}}
+        result,_=self.request(app,'/',QUERY_STRING='view=strategy',**headers)
+        self.assertEqual(result[0],'303 See Other');self.assertEqual(result[1]['Location'],'/auth/login')
+        result,_=self.request(app,'/',QUERY_STRING='view=strategy',REQUEST_METHOD='POST',**headers)
+        self.assertIn(result[0],('400 Bad Request','403 Forbidden'))
+        self.assertEqual(self.request(app,'/',HTTP_HOST='evil.example',**headers)[0][0],'403 Forbidden')
+
+    def test_render_ignores_all_forwarded_headers(self):
+        captured=[]
+        def inner(env,start):captured.append(env);start('200 OK',[]);return [b'OK']
+        wrapper=OperationalBoundary(inner,self.config.public_origin,(),lambda:True,render_mode=True)
+        self.request(wrapper,REMOTE_ADDR='10.2.3.4',HTTP_X_FORWARDED_PROTO='http',HTTP_X_FORWARDED_HOST='evil.example',HTTP_FORWARDED='proto=http')
+        self.assertEqual(captured[0]['wsgi.url_scheme'],'https')
+        self.assertFalse(any(key.startswith('HTTP_X_FORWARDED_') or key=='HTTP_FORWARDED' for key in captured[0]))
     def test_forwarded_host_and_identity_are_not_trusted(self):
         captured=[]
         def inner(env,start):captured.append(env);start('200 OK',[]);return [b'OK']
@@ -105,3 +154,11 @@ class ProductionTests(TestCase):
         self.assertEqual(serve.call_args.kwargs['host'],'127.0.0.1')
         self.assertFalse(serve.call_args.kwargs['expose_tracebacks'])
         self.assertEqual(serve.call_args.kwargs['port'],8888)
+
+    def test_render_binding_uses_port_and_keeps_proxy_boundary(self):
+        dummy=Mock();dummy.ready.return_value=True
+        with patch.dict('os.environ',{'PORT':'10000'},clear=True),patch('production_web.create_app',return_value=dummy),patch('waitress.serve') as serve,redirect_stdout(io.StringIO()):
+            self.assertEqual(main(['--render']),0)
+        self.assertEqual(serve.call_args.kwargs['host'],'0.0.0.0')
+        self.assertEqual(serve.call_args.kwargs['port'],10000)
+        self.assertFalse(serve.call_args.kwargs['expose_tracebacks'])

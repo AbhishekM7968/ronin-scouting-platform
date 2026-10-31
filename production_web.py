@@ -1,7 +1,7 @@
-"""Production-ready composition, deliberately bound to loopback until approved.
+"""Production composition with a fixed-origin Render mode.
 
 No deployment, provider request, scouting refresh or Sheet polling happens here.
-An independently configured HTTPS reverse proxy is required for outside access.
+Render mode requires Render's HTTPS edge and a controlled private network.
 """
 import argparse
 import ipaddress
@@ -48,8 +48,9 @@ def storage_ready(store,hardware_path=None):
 
 class OperationalBoundary:
     """Exact origin/proxy trust, non-sensitive health and redacted request records."""
-    def __init__(self,app,origin,trusted_proxies,ready,logger=None):
+    def __init__(self,app,origin,trusted_proxies,ready,logger=None,render_mode=False):
         self.app,self.origin,self.ready=app,origin,ready
+        self.render_mode=render_mode
         self.host=urlsplit(origin).netloc;self.proxies=frozenset(trusted_proxies)
         self.logger=logger or logging.getLogger('ronin.requests')
     def __call__(self,env,start):
@@ -60,28 +61,33 @@ class OperationalBoundary:
         try:
             if env.get('HTTP_HOST')!=self.host:
                 status='403 Forbidden';headers=[];body=[b'Use the configured website.']
+            elif path in ('/healthz','/readyz'):
+                # Render can probe over HTTP. These exact paths disclose only a
+                # generic status and never enter the authentication or app router.
+                if method not in ('GET','HEAD'):
+                    status='405 Method Not Allowed';headers=[('Allow','GET, HEAD')];body=[b'Method not allowed.']
+                else:
+                    ready=path=='/healthz' or self.ready()
+                    status='200 OK' if ready else '503 Service Unavailable'
+                    headers=[('Content-Type','application/json')]
+                    body=[json.dumps({'status':'ok' if path=='/healthz' else 'ready' if ready else 'not_ready'}).encode()]
             else:
                 local=dict(env)
-                if local.get('wsgi.url_scheme')!='https':
+                if self.render_mode:
+                    # Render terminates public TLS. This controls URL generation,
+                    # not identity: private-network callers remain unauthenticated.
+                    local['wsgi.url_scheme']='https'
+                elif local.get('wsgi.url_scheme')!='https':
                     if local.get('REMOTE_ADDR') in self.proxies and local.get('HTTP_X_FORWARDED_PROTO')=='https':local['wsgi.url_scheme']='https'
                     else:raise SignInError('HTTPS is required.')
                 # No other forwarded header can assert identity, origin or role.
                 for key in tuple(local):
                     if key.startswith('HTTP_X_FORWARDED_') or key=='HTTP_FORWARDED':local.pop(key,None)
-                if path in ('/healthz','/readyz'):
-                    if method not in ('GET','HEAD'):
-                        status='405 Method Not Allowed';headers=[('Allow','GET, HEAD')];body=[b'Method not allowed.']
-                    else:
-                        ready=path=='/healthz' or self.ready()
-                        status='200 OK' if ready else '503 Service Unavailable'
-                        headers=[('Content-Type','application/json')]
-                        body=[json.dumps({'status':'ok' if path=='/healthz' else 'ready' if ready else 'not_ready'}).encode()]
-                else:
-                    iterable=self.app(local,lambda status,headers,exc_info=None:captured.append((status,list(headers))))
-                    try:body=list(iterable)
-                    finally:
-                        if hasattr(iterable,'close'):iterable.close()
-                    status,headers=captured[0]
+                iterable=self.app(local,lambda status,headers,exc_info=None:captured.append((status,list(headers))))
+                try:body=list(iterable)
+                finally:
+                    if hasattr(iterable,'close'):iterable.close()
+                status,headers=captured[0]
         except SignInError:
             status='403 Forbidden';headers=[];body=[b'Use the configured HTTPS website.']
         except Exception:
@@ -99,7 +105,7 @@ class OperationalBoundary:
         return [] if method=='HEAD' else body
 
 
-def create_app(*,root=None,data_root=None,config=None,trusted_proxies=None,logger=None):
+def create_app(*,root=None,data_root=None,config=None,trusted_proxies=None,logger=None,render_mode=False):
     """Construct the app without remote I/O or automatically provisioning members."""
     try:config=config or OIDCConfig.from_env()
     except (ValueError,TypeError):raise StartupError('Production identity configuration is invalid.') from None
@@ -108,9 +114,11 @@ def create_app(*,root=None,data_root=None,config=None,trusted_proxies=None,logge
         raise StartupError('Required server API credentials are not configured.')
     data_root=Path(data_root or os.getenv('RONIN_DATA_DIR',''))
     if not data_root.is_absolute() or data_root.is_symlink():raise StartupError('Use a dedicated absolute persistent data directory.')
-    proxies=tuple(trusted_proxies) if trusted_proxies is not None else proxy_addresses(os.getenv('RONIN_TRUSTED_PROXY_IPS',''))
-    # Validate even an explicit constructor argument, not only environment text.
-    proxies=proxy_addresses(','.join(proxies))
+    if render_mode:
+        proxies=()
+    else:
+        proxies=tuple(trusted_proxies) if trusted_proxies is not None else proxy_addresses(os.getenv('RONIN_TRUSTED_PROXY_IPS',''))
+        proxies=proxy_addresses(','.join(proxies))
     data_root.mkdir(parents=True,exist_ok=True,mode=0o700)
     from competition_web import CompetitionApp
     from competition_web_backend import CompetitionBackend
@@ -126,19 +134,21 @@ def create_app(*,root=None,data_root=None,config=None,trusted_proxies=None,logge
     authenticated=TeamAuth(router,store,config)
     web=PWA(authenticated,host=config.host)
     boundary=OperationalBoundary(web,config.public_origin,proxies,
-                                 lambda:storage_ready(store,app.hardware.path),logger=logger)
+                                 lambda:storage_ready(store,app.hardware.path),logger=logger,render_mode=render_mode)
     boundary.store=store;boundary.router=router;boundary.public_app=app
     return boundary
 
 
 def main(argv=None):
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--port',type=int,default=8080)
+    parser.add_argument('--port',type=int,default=None)
+    parser.add_argument('--render',action='store_true',help='Use Render TLS termination and bind its assigned port')
     parser.add_argument('--check',action='store_true',help='Validate local configuration/storage without starting a server or calling providers')
     args=parser.parse_args(argv)
     try:
-        if not 1024<=args.port<=65535:raise StartupError('Choose a valid unprivileged local port.')
-        app=create_app()
+        port=args.port if args.port is not None else int(os.getenv('PORT','10000') if args.render else '8080')
+        if not 1024<=port<=65535:raise StartupError('Choose a valid unprivileged local port.')
+        app=create_app(render_mode=True) if args.render else create_app()
         if not app.ready():raise StartupError('Persistent storage is not ready.')
     except (ValueError,OSError,sqlite3.Error):
         print('Production startup blocked. Check identity settings, server API credentials, trusted proxy IPs and persistent storage. No external request or server start was made.')
@@ -148,10 +158,9 @@ def main(argv=None):
         return 0
     logging.basicConfig(level=logging.INFO,format='%(message)s')
     from waitress import serve
-    print('Starting the configured app on loopback only. No public deployment or proxy setup is performed.')
-    # The outer boundary validates an exact allowlisted proxy before honoring only
-    # X-Forwarded-Proto. Waitress must not rewrite identity/host/IP from headers.
-    serve(app,host='127.0.0.1',port=args.port,threads=4,clear_untrusted_proxy_headers=False,
+    print('Starting the configured application.')
+    # Waitress must not rewrite identity, host or IP from forwarding headers.
+    serve(app,host='0.0.0.0' if args.render else '127.0.0.1',port=port,threads=4,clear_untrusted_proxy_headers=False,
           expose_tracebacks=False,log_socket_errors=False)
     return 0
 
