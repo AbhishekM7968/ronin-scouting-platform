@@ -31,6 +31,16 @@ class HardwareStoreTests(unittest.TestCase):
         self.assertEqual(p['fields']['mechanism']['status'],'disputed')
         self.assertIsNone(p['fields']['mechanism']['value']);self.assertEqual(len(p['history']),2)
 
+    def test_offline_backup_and_restore_preserves_disagreement(self):
+        import shutil
+        self.add(value='shooter');self.add(value='dumper')
+        backup=Path(self.tmp.name)/'hardware-backup.sqlite3';self.store.backup(backup)
+        restored=Path(self.tmp.name)/'hardware-restored.sqlite3';shutil.copyfile(backup,restored)
+        profile=HardwareStore(restored).read_profile(99991,2026,'example-a')
+        self.assertEqual(profile['fields']['mechanism']['status'],'disputed')
+        self.assertEqual(len(profile['history']),2)
+        with self.assertRaises(FileExistsError):self.store.backup(backup)
+
     def test_revisions_append_instead_of_overwriting(self):
         old=self.add();new=self.add(value='hybrid',supersedes=old['claimId'])
         p=HardwareStore(self.path).read_profile(99991,2026,'example-a')

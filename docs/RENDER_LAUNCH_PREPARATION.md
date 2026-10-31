@@ -22,6 +22,9 @@ depends on Render's public TLS edge; validate it in staging before real team use
   same local filesystem; do not add replicas or mount a network filesystem.
 - Build command: `python -m pip install -r requirements.txt`. Start command:
   `python production_web.py --render`; this binds `0.0.0.0` on `PORT`.
+- Leave the HTTP health-check path unset to use Render's default TCP health
+  check. Choose a service name first so the exact `onrender.com` origin is known.
+  Creating the web service launches a deployment and requires user approval.
 - `/healthz` and `/readyz` allow unauthenticated HTTP GET or HEAD requests with
   the configured Host header and return only a generic status. `/readyz` checks
   database integrity and write access; `/healthz` checks only the process. These
@@ -51,7 +54,7 @@ Set secrets in Render's environment settings, never in Git or browser code:
 | `RONIN_OIDC_ISSUER` | `https://accounts.google.com` for Google. |
 | `RONIN_OIDC_CLIENT_ID` | Google OAuth web client ID. |
 | `RONIN_OIDC_CLIENT_SECRET` | Server-only Google OAuth client secret. |
-| `RONIN_OIDC_TRUSTED_ORIGINS` | Explicit Google endpoint origins, checked against the current Google discovery document. |
+| `RONIN_OIDC_TRUSTED_ORIGINS` | `https://oauth2.googleapis.com,https://www.googleapis.com` (verify discovery metadata again before launch). |
 | `RONIN_TRUSTED_PROXY_IPS` | Not used in Render mode; required only for the separate explicitly trusted local proxy mode. |
 | `RONIN_BOOTSTRAP_GOOGLE_SUB` | One-time, verified numeric Google subject, used only by the operator command below; remove immediately afterward. |
 | `RONIN_DATA_DIR` | `/var/data/ronin` on the persistent disk. |
@@ -75,14 +78,28 @@ No secrets or account identifiers should be placed in this document.
    `https://YOUR-HOST/auth/callback`. Use the exact hostname in `RONIN_PUBLIC_ORIGIN`.
 3. Set the client ID and secret in the server environment. Do not paste either
    secret into chat. The app requests only the `openid` scope.
-4. Obtain your Google account's numeric `sub` from a trusted, verified Google
-   OpenID Connect flow using the same account. It is not your email address.
-   Do not use an unverified browser value or guess it. An exact end-to-end
-   subject-acquisition workflow has not yet been tested for this app.
+4. Create a **separate Desktop app** OAuth client in Google Cloud. Download its
+   JSON file to the ignored local `local_data/` directory on your own computer.
+   With project dependencies installed, run:
+
+   ```sh
+   .venv/bin/python discover_google_subject.py local_data/google-desktop-client.json
+   ```
+
+   Sign in with the Google account that will be admin. The helper verifies the
+   signed Google identity token and intended OAuth client, then displays the
+   verified account email and numeric `sub` on your computer. Confirm the email
+   is yours. Do not share the OAuth JSON, tokens, screenshots, or the identifier
+   in chat. The helper is tested with mocked Google responses; real Google login
+   remains a staging test.
    On the authorized server, with `RONIN_DATA_DIR` configured and the verified
-   subject temporarily set as `RONIN_BOOTSTRAP_GOOGLE_SUB`, run
-   `python bootstrap_google_admin.py` once. It refuses to run if any membership
-   or prior membership audit exists. Remove the temporary variable afterward.
+   subject temporarily set as `RONIN_BOOTSTRAP_GOOGLE_SUB` in the shell, run
+   `python bootstrap_google_admin.py` once **in the running web service's
+   dashboard shell**, which has the attached disk. Do not use a one-off job or
+   pre-deploy command: those cannot access the service's persistent disk.
+   It refuses to run if any membership
+   or prior membership audit exists. Unset the shell variable afterward and close
+   the shell. Avoid saving it as a persistent Render environment variable.
    The command never grants access to the first visitor.
 5. After bootstrap, test sign-in, denial of an unapproved account, scout and
    scouting-lead restrictions, account disablement, and logout. Only an admin with
@@ -102,3 +119,5 @@ Google setup: https://developers.google.com/identity/openid-connect/openid-conne
   automatically retry. Verify access revocation and sign-out on both devices.
 - Give members the approved HTTPS link and their assigned role only after the
   staging checks, backup recovery drill, and launch authorization are complete.
+
+Staging checklist: https://render.com/docs/ssh and https://render.com/docs/one-off-jobs

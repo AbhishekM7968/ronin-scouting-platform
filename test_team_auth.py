@@ -83,6 +83,29 @@ class TeamAuthTests(TestCase):
         result,page=self.finish(self.start())
         self.assertEqual(result[0],'401 Unauthorized');self.assertNotIn('offline-code',page)
         self.assertIsNone(self.store.find_user(self.config.issuer,'offline-subject'))
+    def test_verified_google_subject_bootstrap_and_full_signin(self):
+        self.config=OIDCConfig('https://ronin.example','https://accounts.google.com','offline-client','offline-client-secret')
+        self.app.config=self.config
+        self.metadata.update(issuer=self.config.issuer,authorization_endpoint=self.config.issuer+'/authorize',
+                             token_endpoint=self.config.issuer+'/token',jwks_uri=self.config.issuer+'/keys')
+        subject='123456789012345678901'
+        token=self.encoded('offline-discovery-nonce',sub=subject)
+        identity=verify_id_token(token,self.jwks,self.config,'offline-discovery-nonce',now=self.now)
+        with patch.dict('os.environ',{'RONIN_DATA_DIR':self.tmp.name,'RONIN_BOOTSTRAP_GOOGLE_SUB':identity['subject']},clear=True):
+            from bootstrap_google_admin import main
+            self.assertEqual(main(),0)
+            self.assertEqual(main(),1)
+        original=self.encoded
+        with patch.object(self,'encoded',side_effect=lambda nonce:original(nonce,sub=subject)):
+            result,_=self.finish(self.start())
+        self.assertEqual(result[0],'303 See Other')
+        self.cookie=next_value(result[1],'Set-Cookie').split(';')[0]
+        self.request()
+        self.assertEqual(self.inner[-1]['ronin.user']['role'],'admin')
+        self.assertTrue(self.inner[-1]['ronin.user']['can_generate'])
+        self.cookie=''
+        with patch.object(self,'encoded',side_effect=lambda nonce:original(nonce,sub='999999999999999999999')):
+            self.assertEqual(self.finish(self.start())[0][0],'401 Unauthorized')
     def test_success_provides_current_server_role_and_private_cookie(self):
         self.authorize();result,page=self.finish(self.start())
         self.assertEqual(result[0],'303 See Other');self.assertNotIn('offline-code',page)
