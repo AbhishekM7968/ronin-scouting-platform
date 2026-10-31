@@ -53,7 +53,7 @@ class CombinedSchemaTests(unittest.TestCase):
         self.assertNotIn("reportUuid", defs["CurrentEventMatchDerivedEvidence"]["properties"])
         self.assertFalse(defs["CurrentEventMatchDerivedEvidence"]["additionalProperties"])
         union = defs["CombinedMatchSummary"]["properties"]["evidence"]["items"]
-        self.assertEqual(len(union["anyOf"]), 3)
+        self.assertEqual(len(union["anyOf"]), 4)
         self.assertNotIn("oneOf", union)
         self.assertNotIn("discriminator", union)
 

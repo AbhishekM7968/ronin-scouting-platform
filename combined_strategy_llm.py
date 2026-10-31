@@ -1,6 +1,7 @@
 """Exact offline request preparation and separately guarded, one-call execution."""
 
 from collections import Counter
+from copy import deepcopy
 import os
 
 from openai import OpenAI, OpenAIError
@@ -14,6 +15,8 @@ from current_event_strategy import canonical_json, source_hash, FIELDS, field_st
 from data_safety import ensure_no_credentials
 from strategy_llm import DEFAULT_MODEL, StrategyLLMError, extract_usage
 from strategy_schema import validate_team_assignments
+from hardware_strategy import validate_hardware_for_payload
+from measure_strategy_payload import enforce_budget
 
 
 def preflight_issues(payload):
@@ -22,6 +25,11 @@ def preflight_issues(payload):
     if payload.get("schemaVersion") != SCHEMA_VERSION:
         raise ValueError("Unsupported combined payload version.")
     issues = []
+    if "hardwareSnapshot" in payload:
+        try:
+            validate_hardware_for_payload(payload["hardwareSnapshot"], payload)
+        except (ValueError, TypeError, KeyError, AttributeError):
+            issues.append("Hardware snapshot identity, applicability or integrity is invalid.")
     for alliance in ("red", "blue"):
         for team, entry in payload[alliance].items():
             event = entry["currentEvent"]
@@ -78,9 +86,15 @@ def request_measurements(request, tokenizer=None):
 
 
 def prepare_combined_request(historical, current_events, tournament_key, *, tokenizer=None,
-                             max_input_tokens=None, max_request_bytes=None):
+                             max_input_tokens=None, max_request_bytes=None, hardware_snapshot=None):
     package = build_combined_package(historical, current_events, tournament_key, tokenizer=tokenizer)
     payload = package["payload"]
+    if hardware_snapshot is not None:
+        validate_hardware_for_payload(hardware_snapshot, payload)
+        payload["hardwareSnapshot"] = deepcopy(hardware_snapshot)
+        package["auditManifest"]["hardwareSnapshotSha256"] = hardware_snapshot["snapshotSha256"]
+        package["auditManifest"]["payloadSha256"] = source_hash(payload)
+        package["size"] = enforce_budget(payload, tokenizer=tokenizer)
     issues = preflight_issues(payload)
     effort = os.getenv("OPENAI_REASONING_EFFORT", "medium").strip()
     verbosity = os.getenv("OPENAI_VERBOSITY", "low").strip()

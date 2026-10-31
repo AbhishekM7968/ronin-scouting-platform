@@ -2,3 +2,11 @@ requests
 python-dotenv
 openai>=3.19.2,<4
 pydantic>=2,<3
+tiktoken>=0.7,<1
+
+google-auth>=2.38,<3
+google-auth-oauthlib>=1.2,<2
+
+Authlib>=1.9,<2
+joserfc>=1.7,<2
+waitress>=3.0.2,<4

@@ -19,6 +19,8 @@ DEPENDENCIES = {
     'finalPhase': ('endgamePlan',),
 }
 WITHHELD = 'Withheld; review detailed report.'
+# Presentation bound for readable phase paragraphs; evidence dependencies are unchanged.
+PHASE_WORD_LIMIT = 90
 # Presentation labels for verified comparison fields, not new metric derivations.
 DISAGREEMENT_LABELS = {
     'auto': {'autoPath.autoPoints', 'autoClimb', 'autoClimbStartTime'},
@@ -66,7 +68,7 @@ def build_competition_strategy(strategy, payload):
     theirs = 'blue' if ours == 'red' else 'red'
     quick = {}
     for phase, sections in DEPENDENCIES.items():
-        quick[phase] = (short_text(strategy['driveTeamQuickPlan'][phase], 26)
+        quick[phase] = (short_text(strategy['driveTeamQuickPlan'][phase], PHASE_WORD_LIMIT)
                         if all(survives(strategy.get(s)) for s in sections) else WITHHELD)
     roles = []
     for team in payload[ours]:

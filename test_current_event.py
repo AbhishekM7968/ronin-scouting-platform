@@ -143,7 +143,7 @@ class IngestionTests(unittest.TestCase):
         client.get_scout_reports.assert_not_called()
 
     def test_unverified_match_types_never_generate_guessed_request(self):
-        for kind in (1, 2, None, True, "qm"):
+        for kind in (2, 99, None, True, "qm"):
             client = fixture_client(); client.get_event_schedule.return_value = [schedule_match(kind=kind)]
             event = fetch_current_event(client, "2026caoec", 7447)
             self.assertFalse(event["complete"])
@@ -225,7 +225,7 @@ class IngestionTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(main(['--tournament','2026caoec','--team','7447']),0)
                 constructor.return_value = fixture_client()
-                constructor.return_value.get_event_schedule.return_value = [schedule_match(kind=1)]
+                constructor.return_value.get_event_schedule.return_value = [schedule_match(kind=2)]
                 self.assertEqual(main(['--tournament','2026caoec','--team','7447']),2)
             self.assertTrue((Path(folder)/'output/current_event/2026caoec-team-7447.json').exists())
 

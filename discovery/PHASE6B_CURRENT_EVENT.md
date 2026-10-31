@@ -134,3 +134,26 @@ scouting notes/identifiers; do not commit or share them without review.
 
 Next needed evidence: frontend matchType-to-identity mapping or a captured type-1
 scoutreports identity tied to its schedule slot. Do not assume a playoff prefix.
+
+## Collection update — 2026-10-29: elimination identities verified
+
+This supersedes the earlier unverified type-1 limitation for **new retrievals**.
+Read-only inspection of the deployed `https://dashboard.lovat.app/main.dart.js`
+confirmed `B.hM=[B.Bk,B.bP4]`, with `B.Bk=new A.lt(0,"qualifier")` and
+`B.bP4=new A.lt(1,"elimination")`. `j8` returns `qm` for 0 and `em` for 1.
+The schedule renderer `A.aZA` constructs all six identities as
+`tournament + "_" + j8(type) + matchNumber + "_" + position`, positions 0–5.
+The downloaded public script SHA-256 was
+`76182aa1af8ff3ce6c5008abf2e7903f4023dbdae1a96a8ad70fc0f822d997e0`.
+
+Verified read-only report requests for `2026casan1_em4_3` (1538) and
+`2026caoec_em1_1` returned empty arrays. This proves the requests work, not that
+playoff scouting exists for these slots. A separate live schedule read timed out;
+it was not treated as an empty schedule. No source settings were changed.
+
+The collector now requests qualification and elimination reports equally, even
+when schedule flags or external-report counts are zero. Unknown future match types
+still produce an explicit limitation. Empty returned reports, failed requests,
+and unknown identities remain distinct. No averages, weights, report selection,
+or automatic preference for playoff performance were added. Existing saved runs
+are unchanged and can still contain the older unresolved entries.

@@ -9,3 +9,6 @@ output/
 discovery/samples/
 # Locally saved frontend bundles/snippets, never executed or committed.
 discovery/frontend/
+
+# Private manual hardware scouting and media.
+local_data/

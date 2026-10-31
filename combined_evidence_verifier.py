@@ -1,4 +1,4 @@
-"""Offline source lookup, not tactical/semantic verification. No live integration.
+"""Offline source lookup, not general tactical/semantic verification.
 
 Verification does not prove comparability, scout correctness, capability, freshness,
 or the validity of a tactical inference. Derived fields use frozen Python rules.
@@ -14,6 +14,7 @@ from combined_evidence_schema import EVIDENCE_ADAPTER, EVIDENCE_VERSION
 from combined_llm_payload import SCHEMA_VERSION, validate_alliances
 from current_event_llm_payload import COMPARISON_RULES, VIEW_VERSION, reconstruct_comparisons
 from current_event_strategy import FIELDS, field_state
+from hardware_strategy import validate_hardware_for_payload, resolve_hardware_evidence
 
 
 class LookupFailure(ValueError):
@@ -75,6 +76,15 @@ def resolve_evidence(reference, payload):
             raise LookupFailure("Team is not uniquely present in this match.")
         alliance, team = located[0]
         result["alliance"] = alliance
+        if ref["source"] == "hardware":
+            snapshot = payload.get("hardwareSnapshot")
+            validate_hardware_for_payload(snapshot, payload)
+            hardware = resolve_hardware_evidence(ref, snapshot)
+            if hardware["status"] != "verified":
+                raise LookupFailure(hardware["issue"])
+            result.update(hardware)
+            result["alliance"] = alliance
+            return result
         if ref["source"] == "historical":
             parts = ref["metricPath"].split(".")
             if parts[0] not in ("performance", "tendencies"):
@@ -174,6 +184,16 @@ def verify_strategy_evidence(strategy, payload):
             required = {value[k] for k in ("teamNumber", "defenderTeamNumber", "targetTeamNumber") if k in value}
             if not required <= supported:
                 issues.append("Assignment lacks evidence for its referenced robots.")
+            if payload.get("hardwareSnapshot") is not None:
+                # Narrow deterministic vocabulary guard, not general semantic proof.
+                # Generic scoring/feeding/climb evidence may remain performance-only.
+                text = " ".join(item for key, item in value.items()
+                                if key != "evidence" and isinstance(item, str))
+                hardware_terms = r"\b(turret(?:ed)?|dumper|hopper|swerve|fixed[- ]shooter|ground[- ]intake|human[- ]player[- ]intake)\b"
+                if re.search(hardware_terms, text, re.IGNORECASE) and not any(
+                        reference.get("source") == "hardware" and reference["status"] == "verified"
+                        for reference in out["evidence"]):
+                    issues.append("Hardware-dependent wording lacks verified hardware evidence in this section.")
             out["verificationIssues"] = issues
             warnings.extend(f"{location}: {issue}" for issue in issues)
         return out

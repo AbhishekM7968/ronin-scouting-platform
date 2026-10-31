@@ -1,0 +1,13 @@
+<svg class="rebuilt-field" viewBox="0 0 1024 570" role="img" aria-labelledby="field-name field-desc"><title id="field-name">Simplified REBUILT field reference</title><desc id="field-desc">Red and Blue alliance zones, central neutral zone, two hubs with paired bumps and outer trenches. Elements are simplified from FIRST manual Figures 5-2 and 5-4. Not a dimensional drawing. No robot locations or routes are specified.</desc>
+<defs><pattern id="field-carpet" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 24H24" stroke="#283a49" stroke-width=".6"/></pattern></defs>
+<rect x="24" y="48" width="976" height="476" rx="5" fill="#17232b" stroke="#617687" stroke-width="3"/>
+<rect x="27" y="51" width="235" height="470" fill="#33252d"/><rect x="762" y="51" width="235" height="470" fill="#1d3046"/>
+<rect x="28" y="52" width="968" height="468" fill="url(#field-carpet)"/>
+<path d="M262 50V524M762 50V524" stroke="#afbfcb" stroke-width="2" stroke-dasharray="8 8"/><path d="M512 50V524" stroke="#afbfcb" stroke-width="2"/>
+<g class="field-obstacles" fill="#283a49" stroke="#617687" stroke-width="2">
+<path d="M240 50h66v72h-66zM240 450h66v72h-66zM718 50h66v72h-66zM718 450h66v72h-66z"/>
+<path d="M240 132h66v111h-66zM240 329h66v111h-66zM718 132h66v111h-66zM718 329h66v111h-66z"/>
+</g>
+<rect fill="#33252d" stroke="#f3979e" x="238" y="251" width="70" height="70" rx="4"/><rect fill="#1d3046" stroke="#8fbaff" x="716" y="251" width="70" height="70" rx="4"/>
+<g fill="#afbfcb" font-size="24" text-anchor="middle"><text x="145" y="250">RED</text><text x="145" y="281">ZONE</text><text x="879" y="250">BLUE</text><text x="879" y="281">ZONE</text><text x="512" y="278">NEUTRAL ZONE</text><text class="small-field-label" x="273" y="295">HUB</text><text class="small-field-label" x="751" y="295">HUB</text><text class="small-field-label" x="512" y="488">CENTER LINE</text></g>
+</svg>

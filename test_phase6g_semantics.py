@@ -73,7 +73,7 @@ class SemanticPromptTests(unittest.TestCase):
     def test_new_guardrails_reach_exact_offline_request(self):
         with patch('socket.socket.connect', side_effect=AssertionError('Network forbidden')):
             prepared = prepare_combined_request(fixture_payload()[1], {'7447': conflicting_event()}, '2026caoec')
-        self.assertEqual(prepared['promptVersion'], '6G.prompt.1')
+        self.assertEqual(prepared['promptVersion'], '10.prompt.1')
         self.assertEqual(PROMPT_VERSION, prepared['promptVersion'])
         self.assertEqual(prepared['request']['input'][0]['content'][0]['text'], COMBINED_INSTRUCTIONS)
         self.assertEqual(prepared['blockers'], [])

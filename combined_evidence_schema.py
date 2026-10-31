@@ -1,8 +1,10 @@
-"""Phase 6D evidence only. The frozen Phase 5 response schema is unchanged."""
+"""Combined performance and versioned hardware evidence; Phase 5 stays unchanged."""
 
 from typing import Annotated, Literal, Union
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter
+from hardware_strategy import SNAPSHOT_VERSION
 
+# Retain the version on existing performance annotations for saved-result compatibility.
 EVIDENCE_VERSION = "6D.evidence.1"
 Nonempty = Annotated[str, Field(min_length=1)]
 
@@ -33,6 +35,15 @@ class CurrentEventMatchDerivedEvidence(EvidenceBase):
     fieldPath: Nonempty
 
 
+class HardwareEvidence(EvidenceBase):
+    source: Literal["hardware"]
+    snapshotVersion: Literal[SNAPSHOT_VERSION]
+    snapshotSha256: Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
+    claimId: Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
+    fieldPath: Literal["/value"]
+    value: Union[str, int, float, bool]
+
+
 Evidence = Annotated[Union[HistoricalEvidence, CurrentEventReportEvidence,
-                          CurrentEventMatchDerivedEvidence], Field(discriminator="source")]
+                          CurrentEventMatchDerivedEvidence, HardwareEvidence], Field(discriminator="source")]
 EVIDENCE_ADAPTER = TypeAdapter(Evidence)

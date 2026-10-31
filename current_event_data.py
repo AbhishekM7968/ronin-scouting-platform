@@ -37,9 +37,11 @@ def decode_timeline(rows):
     return decoded
 
 
-# Confirmed by the supplied QM6 identity and the live schedule's matchType=0.
-# Other numeric types need an observed identity/frontend mapping, not a guess.
-MATCH_TYPE_PREFIXES = {0: "qm"}
+# Verified in dashboard.lovat.app/main.dart.js on 2026-10-29:
+# B.hM=[qualifier(0), elimination(1)], j8 maps them to qm/em, and aZA
+# constructs tournament_prefixNumber_position for all six schedule slots.
+# Unknown future types still require verification, never a guessed prefix.
+MATCH_TYPE_PREFIXES = {0: "qm", 1: "em"}
 
 
 def team_match_identity(tournament_key, match, position):

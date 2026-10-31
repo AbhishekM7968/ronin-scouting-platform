@@ -14,11 +14,12 @@ from strategy_report import format_usage
 
 
 def run_combined_phase(historical, current_events, tournament_key, output_dir, *,
-                       dry_run=True, encoding=None, max_input_tokens=None, max_request_bytes=None):
+                       dry_run=True, encoding=None, max_input_tokens=None, max_request_bytes=None,
+                       hardware_snapshot=None):
     tokenizer, limitation = load_tokenizer(encoding)
     prepared = prepare_combined_request(historical, current_events, tournament_key,
                                        tokenizer=tokenizer, max_input_tokens=max_input_tokens,
-                                       max_request_bytes=max_request_bytes)
+                                       max_request_bytes=max_request_bytes,hardware_snapshot=hardware_snapshot)
     prepared["tokenizerLimitation"] = limitation
     output_dir = Path(output_dir)
     write_outputs(output_dir, {

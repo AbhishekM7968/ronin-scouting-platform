@@ -600,3 +600,538 @@ Offline tests include synthetic suppression cases and the saved Phase 6G QM70
 regression, including byte-for-byte preservation of the detailed audit report.
 The two local live-fixture tests skip when the ignored Phase 6G files are absent;
 live scouting outputs are never committed as test fixtures.
+
+## Phase 7B local competition interface
+
+Install dependencies and prepare the local tokenizer vocabulary once (internet
+required for installation and this explicit resource download):
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python setup_competition_tokenizer.py
+```
+
+Add `LOVAT_TOKEN` and `OPENAI_API_KEY` to the local `.env`, and use
+`OPENAI_MODEL=gpt-5.6-terra`. Never paste keys into the browser. Start:
+
+```bash
+.venv/bin/python competition_web.py
+```
+
+Open **http://127.0.0.1:8765**. `--port` changes the port. The web layer uses
+Python's built-in WSGI server with no web-framework dependencies. `tiktoken` is a
+normal requirement; `o200k_base` vocabulary is cached in ignored
+`.venv/tokenizer-cache/` (or an explicit `TIKTOKEN_CACHE_DIR`). There is no temporary
+package environment. Once cached, preflight tokenization is offline and never
+implicitly downloads resources. Missing resources block preparation before Lovat
+retrieval and cannot lead to a paid request.
+
+1. Enter a tournament key, load qualifications, select a match, and confirm red/blue.
+2. Choose our alliance and an input-token budget. Prepare retrieves historical and
+   current-event data through Phase 6 and runs its dry-run. Allow several minutes.
+3. Review the match/alliance, six teams, current-event coverage/partial states,
+   approximate input tokens, estimated cost allowance, and important warnings.
+4. Explicitly approve the reviewed request, then press **Generate Strategy** once.
+5. Read the Phase 7A quick plan, roles, opponent watch, checks and warnings. Expand
+   Details for the full audit report, verification warnings and coverage counts.
+
+The cost allowance uses published GPT-5.6 Terra standard rates: $2/M input,
+$2.50/M cache-write input, and $12/M output. It conservatively prices all input as
+cache writes and includes the 8,000-output-token ceiling; above 272,000 estimated
+input tokens it applies long-context multipliers. Actual billing can differ due to
+approximate tokenization, usage, cache behavior and pricing changes. Other models
+are blocked rather than displaying a misleading Terra estimate.
+
+Runs save under ignored `output/web/`. Approval is bound to the exact request hash
+and consumed before the call. Refresh, double-submit or a stale form cannot retry
+that paid request or approve a newer one. OpenAI failures require a deliberate new
+preflight and approval. Evidence failures retain the existing suppression rules
+and show a review notice; the UI does not repair model output. Missing schedules,
+Lovat authorization failures, missing tokenizer resources and blocked preflights
+produce operator messages. Partial/missing scouting is disclosed before payment.
+Secrets stay server-side and scouting strings are HTML-escaped.
+
+Completed matches are hypothetical rematches using data available at retrieval.
+There is no historical cutoff or guarantee that aggregates exclude later matches.
+Only qualifications are selectable; playoff identity behavior remains unchanged.
+Lovat settings are never changed.
+
+This single-operator tool binds to loopback only. Phones and other computers cannot
+connect yet; responsive layout is prepared for future Phase 7C access. It has no
+shared login, TLS, cloud deployment or persistent user sessions. Ctrl-C stops the
+server. Do not expose this development server to the network. Restart it after
+source changes. No live Lovat or paid OpenAI calls were made during implementation;
+fixture tests prove local boundaries, not live end-to-end service availability.
+
+### Development-only saved results preview (no API calls)
+
+To inspect the redesigned Results screen using the existing Phase 6G QM70 fixture:
+
+```bash
+.venv/bin/python competition_web.py --preview-qm70 --port 8766
+```
+
+Open **http://127.0.0.1:8766/**. This separate development mode rechecks saved
+verification locally and renders the same competition presentation. It never
+retrieves scouting, calls OpenAI, or changes saved results. All POST requests are
+rejected and setup/payment controls are hidden. Expanded audit details remain
+available. The original ignored files under `output/phase6g/qm70-rematch/combined/`
+must exist; missing/inconsistent fixtures stop startup without network fallback.
+No tokenizer setup or real API credentials are needed for this preview. Normal
+startup without `--preview-qm70` retains the actual competition workflow.
+
+### Results modes
+
+**Match Brief** keeps the drive-team quick plan, roles, threats and checks first.
+**Analysis** shows shared-scale historical comparisons, robot profiles, opponent
+candidates, literal scouting coverage, individual scout disagreements and separate
+event-auto observations. Select a team number to highlight it across exhibits.
+Metrics distinguish strategy citations from additional verified scouting context.
+Missing evidence stays unavailable; no alliance totals, scout averages or confidence
+scores are created. Full provenance remains in collapsed audit details. These
+presentation modes do not change generation, verification or paid approval.
+
+### Named event selection
+
+The opening screen discovers event names, years and dates from Lovat’s verified
+`GET /v1/manager/tournaments?filter=` request. This exact route and empty filter
+were verified in the deployed dashboard frontend and a live read-only response.
+The 2026-10-30 check returned 1,038 events, matching Lovat’s declared count.
+That is the returned catalog, not a promise of every FRC event or scouting coverage.
+
+The app refreshes metadata on startup when its local cache is absent or at least
+24 hours old. **Refresh events** requests an update without restarting. Ordinary
+page rendering makes no catalog calls. A failed update retains the last-good cache
+and shows a recovery message; the original four project-confirmed events remain an
+offline fallback. Cached metadata is stored under ignored `output/web/event_catalog.json`.
+
+Current/upcoming project events, recently opened events and other project entries
+are prioritized before the remaining catalog. Search by name/year/key and filter
+by year. The catalog is not a complete Ronin participation timeline. The response’s
+`isParticipant` field is not interpreted as Team 7447’s participation history.
+
+Names and dates are metadata only: selecting or discovering an event does not change
+Lovat tournament-source settings, establish report availability, or make a paid call.
+Dates come from supplied `startDate`/`endDate` ranges when valid; a lone legacy `date`
+is labeled **Listed date**, without inventing an end date or active event status.
+Missing dates stay unknown. Midnight calendar dates are not shifted between zones.
+
+Open an event, choose a match, then preview the six teams. Ronin’s alliance is
+prefilled only when 7447 appears in the selected roster; it remains editable.
+Unfinished, completed/rematch and unknown schedule states remain distinct.
+
+An empty successful schedule response shows **Schedule not available yet** and
+**Refresh schedule**. Connection/authentication errors use a separate error state
+and do not claim that Lovat has not published a schedule. Verified qualification and elimination match types remain supported.
+**Enter another event key** retains the manual fallback and recent-key suggestions.
+
+To update the catalog, verify the Lovat key/name and add an entry to `EVENTS` in
+`event_catalog.py`; record an authoritative source for any supplied dates. Do not
+infer participation from scouting sources. Future dynamic history discovery must
+first verify an appropriate read endpoint and its participation semantics. The
+event picker reuses existing load/select actions; no paid request begins here.
+
+### Six-robot Analysis workspace and brief language
+
+Analysis pairs **Our plan** with **Opponent capabilities** and a coordinated
+four-pane workspace: comparison metrics, robot focus, coverage, and disagreement.
+Select any robot from either alliance to inspect its verified historical metrics,
+individual current-event report observations, scout disagreements and surviving
+strategy relevance. All three opponents remain inspectable even when the generated
+strategy names only one threat. Additional context does not create an opponent
+strategy, weakness or defensive assignment. On phones, Compare / Robot / Coverage /
+Disputes controls show one evidence pane at a time. Full audit stays collapsed.
+
+New combined requests use prompt version `7B.prompt.3`. Match Brief phases use
+complete sentences naming who acts, the supported action and trigger/goal, with
+concise reasoning where helpful. Short paragraphs may use 35–70 words when needed,
+with a 90-word presentation ceiling; readability takes priority over minimum length.
+Opponent threat labels remain within 14 words. Vague support/flexibility instructions
+must explain the actual job, while uncertain assignments retain their limitations.
+No unsupported trigger, target or capability may be added for specificity. These
+are prompt-contract tests, not proof of model compliance. Existing saved QM70 output
+is rendered unchanged; the new wording rules need a separately approved future
+generation to assess actual model prose. The Phase 5 prompt and Phase 7A evidence
+dependencies/suppression logic are unchanged; only the brief paragraph word ceiling
+increases from 26 to 90. Overlong/technical text is still withheld, never truncated.
+
+Results use a desktop workstation layout with five modes: **Match Brief**, **Our
+Alliance**, **Opponent Alliance**, **Analysis**, and **Evidence**. The sticky header
+retains event/match, both rosters and our-alliance marker. Each alliance has three
+robot panels across the desktop; metric/coverage/disagreement inspection lives in
+Analysis, and technical provenance/full audit lives only in Evidence. Mobile adapts
+to stacked robot/phase panels and focused evidence controls without horizontal scroll.
+
+### Match Atlas presentation
+
+The event screen features the verified next event, a year-based catalog index, and
+searchable event tiles. Year groups count catalog entries, not team participations.
+The highlighted week uses only supplied verified event dates; it does not predict
+match times. Schedule readiness says **Schedule not checked** until that event is
+loaded, and distinguishes loaded qualifications, an empty successful response and
+a failed check. Other events do not inherit that event's schedule state.
+
+On desktop, the match browser shows qualification numbers and red/blue rosters
+directly, highlights 7447, and filters by unfinished, completed/rematch or Ronin
+matches. Selection uses the existing select action and collapses the browser behind
+**Change selected match**. Mobile retains the native qualification selector and the
+same six-team preview. These controls do not prepare or approve a paid request.
+
+Body copy uses 16–18px text and helper labels have a 14px minimum. Comparison and
+disagreement labels use fixed-size HTML beside responsive SVG marks, so their text
+does not shrink with the chart. Values, evidence scope and verification are unchanged.
+Offline visual checks use the existing saved schedule/result; they do not establish
+live service readiness and do not contact Lovat or OpenAI.
+
+### Selected-match preparation workspace
+
+Selecting a qualification match opens a wide red-versus-blue hero and a dedicated
+**Prepare match analysis** panel. Its teams, event and QM number come from the
+selected match; the our-alliance marker follows the existing alliance control.
+When 7447 is absent, the UI explicitly asks which alliance perspective to use.
+Field-style background geometry and the actual QM watermark are decorative, not
+a measured field map, planned route or telemetry.
+
+The single **Prepare Strategy** action retains the existing input-token budget and
+preflight workflow. Readiness stays unestablished until a prepared request exists.
+Preparation fetches historical/current-event scouting, then reports coverage and
+request checks for review. It does not make a paid OpenAI call. Generated-strategy
+evidence is verified after generation, not before the model has produced it.
+The loading notice describes waiting for the actual server response without fake
+progress or completion. On mobile the matchup, preparation panel and planned-step
+explanation appear in that order. Restart the local server after presentation edits.
+
+### Role-led Results workspace
+
+Results now opens on **Overview**, followed by Our Alliance, Opponent Alliance,
+Analysis and Evidence. Overview uses surviving substantive strategy sections:
+auto, alliance contributions, the default teleop plan, supported adjustments,
+opponent response, endgame and critical checks. The Phase 7A text/JSON exports
+and detailed audit renderer keep their existing formats.
+
+The web presentation does not invent tactics from metrics. New combined prompt
+`7B.prompt.4` requests fluent role explanations and optional explicit whole-line
+`IF: <condition> THEN: <response>` instructions inside existing verified plan/reason
+fields. Only those explicit lines become adjustment widgets; legacy unmarked
+conditionals remain in their original prose. Absence of a widget does not imply
+that the saved report has no conditional language. No schema or evidence-verifier
+change is required. Existing saved QM70 model prose is not rewritten.
+
+Analysis displays scoring, auto and feeding comparisons together on desktop,
+with separate defense activity/rating context and linked six-team inspection.
+Coverage bars show matches with reports / identified matches, never confidence.
+Conflicting numeric observations have separate marks; subjective ratings remain
+individual observations. Both alliance tabs use three profiles across desktop,
+with observation histories and disputes collapsed. Technical audit stays in Evidence.
+
+Preview saved results without retrieval or paid generation:
+
+```bash
+.venv/bin/python competition_web.py --preview-qm70 --port 8892
+```
+
+Open http://127.0.0.1:8892/. Stop any older process on that port first, or choose
+another free port. Restart the server after changing presentation source files.
+
+### Offline strategy calibration and capability summaries
+
+`team_strength_summaries.build_team_strength_summaries(annotated_strategy, payload)`
+creates six human-facing summaries from the existing verifier-annotated combined
+result and its exact payload. It is a separate preparation layer for a future UI;
+this change does not wire it into or redesign Results. The existing Phase 7A JSON,
+text exports and detailed strategy/audit files are unchanged.
+
+Each robot has `teamNumber`, `alliance`, `roleOrThreat`, `strengthSummary`,
+`matchupContext`, `whyItMatters`, `tacticalResponse`, `keyMetrics`, and
+`uncertainties`. Metric facts contain their units, historical source designation
+and strategy-citation flag; raw paths and identifiers are excluded. All three
+opponents receive context even when the strategy supplies no named threat.
+
+Calibration rules:
+
+- A highest supplied metric **on one alliance** does not establish globally strong
+  capability. Comparisons name the metric, alliance and opposing comparator.
+- Numeric gaps use exact decimal subtraction of supplied historical values; they
+  are descriptive comparisons, not new scouting statistics, weighting or forecasts.
+- There are no validated universal cutoffs for modest, moderate, strong or weak.
+  The deterministic view uses explicit values and smaller/larger gaps instead of
+  arbitrary tiers. Combined prompt `7B.prompt.5` permits qualitative magnitude only
+  with explicit comparator evidence, never as a preset class. It still forbids
+  copied numeric values in model prose; Python displays those supplied values.
+- Missing comparators prevent a complete alliance-leading claim. Ties remain ties;
+  zero remains a supplied value, not proof of absent capability. Historical sample
+  coverage is unknown and historical/current-event sources may overlap.
+- No role, defense target or counterplay is chosen from these comparisons. Existing
+  surviving actions are attributed or withheld. An additional contextual metric
+  is not labeled as model-cited tactical evidence.
+- Material disagreement is checked through the existing verifier against the exact
+  cited team/match/metric. Affected recommendations are qualified. Other event
+  disagreements are disclosed separately, without averaging or selecting a scout.
+- A conservative lexical screen withholds technical text and unsupported strength
+  adjectives from the new summary surface; it does not rewrite the saved model text.
+  This screen is not a general semantic verifier, and source verification does not
+  prove tactical correctness or present capability.
+
+Offline tests cover all six saved QM70 robots, exact local/cross-alliance gaps,
+all-opponent coverage, missing/zero/tied values, disagreement scope, suppressed
+prose, units, identifier exclusion and unchanged saved audit artifacts. Prompt
+contract tests do not prove how a future model call will behave. No paid call is
+needed to build or test these summaries.
+
+### Interactive Ronin Results
+
+The current Results presentation uses four main modes: **Overview**, **Our Alliance**,
+**Opponent Alliance** and **Analysis**. **Source audit** is a secondary disclosure,
+not a navigation mode. The existing detailed report and evidence verification
+remain available without changing their content.
+
+Overview includes a clickable six-robot matchup, a selectable Auto / Primary Teleop /
+Endgame plan, role-linked contribution widgets, a shared robot inspector, critical
+checks and a switchable scoring/auto/feeding exhibit. Selecting a team coordinates
+focus and chart highlighting across modes. Hover and keyboard focus temporarily
+highlight the same team; selection remains after leaving the control. Alliance
+workspaces show one selected robot at a time and use the existing deterministic
+calibrated summaries. Source labels and complete observations are secondary.
+
+Graphics use shared-scale dot plots, nearest supplied same-alliance scoring pairs,
+literal coverage segments and separate scout observations. A graphical pair is a
+metric comparison, never a defensive assignment. There are no alliance totals,
+capability composites, predicted outcomes or averaged scout reports. Conditional
+IF/THEN diagrams display only the existing explicitly structured adjustments; saved
+QM70 contains no such structured entries and keeps that state visible.
+
+Presentation files: `competition_results_view.py`, `competition_results.css`, and
+`competition_results.js`. Existing server orchestration and saved-preview loading
+only attach the existing summary builder's output; they do not change generation,
+paid consent, retrieval or verifier behavior. No new dependencies were introduced.
+
+Use the read-only saved preview for design inspection without API calls:
+
+```bash
+.venv/bin/python competition_web.py --preview-qm70 --port 8893
+```
+
+Open http://127.0.0.1:8893/. Choose another free port if necessary; restart an older
+preview process to load changed source. The saved strategy itself is not regenerated.
+
+### Request review and local credentials
+
+Preparation retrieves scouting and measures a request; it does not contact OpenAI
+and does not require an OpenAI key. The review screen shows literal per-team
+coverage, the estimated allowance, and whether an OpenAI key is configured in the
+server process. Configured does not mean that the key, billing or account access
+has been validated. The generation button also requires explicit consent for the
+reviewed request. Existing request binding and no-retry protections still apply.
+
+`competition_web.py` loads the project `.env` at startup. An already-set process
+environment variable takes precedence (`load_dotenv` does not override it).
+Generation reads `OPENAI_API_KEY` on the server; no key is sent to browser code.
+After adding/changing a key, restart the server and prepare the match again.
+Never paste keys into the browser or chat. `.env` and generated outputs remain
+ignored by Git. A missing-key error means no OpenAI request was made.
+
+While processing, an indeterminate bar and elapsed time identify the active
+operation. The server does not stream substage progress, so the UI does not claim
+a percentage or fabricate completed fetch/verification stages.
+
+### Collection readiness and historical source snapshots
+
+Request review distinguishes report listings from usable scouting content. It
+shows reports with at least one valid known metric (including an explicit zero)
+and reports with nonempty timelines. Empty objects/arrays, nulls, invalid metric
+types, and unknown-only metric objects do not establish usable known metrics.
+These are collection counts, not confidence scores. A populated timeline is not
+proof of valid events or tactical meaning; the existing verifier still applies.
+Raw reports and Phase 6 strategy/evidence transformations remain unchanged.
+
+Preparation now GETs the verified tournament-source setting before and after
+retrieval. If either read fails or the selections differ, no request becomes ready
+for payment. Stable boundary checks do not prove that settings never changed in
+between. No source-setting writes are made. The selection is saved in the ignored
+request folder as `scouting_sources.json` and in `combined_preflight.json`, alongside
+the request hash and deterministic `collectionReadiness` counts. This audit
+metadata is not added to the LLM request. Older saved requests without a snapshot
+remain labeled unrecorded; prepare again for current sources and readiness.
+
+The selected tournaments are not necessarily every available tournament. The
+review warns when the current event is outside the historical selection; source
+filtering may affect report-detail access too. Playoff mapping and new-report
+ingestion delay remain unverified. Freshness needs a supervised real scouting
+submission check; no submission or freshness claim is simulated by these checks.
+
+### Past runs
+
+Use **Past runs** in the header to browse completed strategies saved under
+`output/web/`. The newest runs appear first, with match, alliance, and saved time.
+Opening a run reads local files, checks request/payload hashes, and repeats the
+existing offline evidence verification before rendering the current Results UI.
+It makes no Lovat/OpenAI request, writes no generated files, and does not create
+or consume paid approval in the current session. A changed/inconsistent result
+is refused rather than repaired. Existing suppression rules still apply.
+
+Preparations without `combined_strategy.json` are not completed runs. Missing or
+corrupt files cannot be reopened; they are not deleted. CLI Phase 6F/6G directories
+outside `output/web/` are not indexed by this first history browser. No deletion,
+regeneration, or import action is provided. Restarting the app preserves history.
+
+### Available match data and plain strategy wording
+
+New preparations include accessible qualification (`QM`) and elimination (`EM`)
+scouting. Both identifiers are now verified in Lovat's deployed frontend, and both
+match types can be selected. Qualification and elimination match numbers remain
+distinct. Unknown future match types still require verification. No reports are
+excluded because of match stage, completion flags, or external-report counters.
+No stage weights, averaging of disagreements, or new robot scores are introduced.
+
+A match returning no reports is recorded separately from a failed request. Usable
+scouting from other matches is retained. If a team has neither usable known metrics
+nor populated timelines, the review shows **No usable event data**; this does not mean
+poor robot performance. Gaps in otherwise available scouting remain visible.
+Older saved runs are not refetched or rewritten; prepare again for new coverage.
+
+Combined prompt `7B.prompt.6` requires short, direct drive-team language: action,
+reason, and any necessary confirmation. Technical evidence identifiers remain in
+the structured audit. The historical-only Phase 5 prompt is unchanged. Offline
+prompt-contract checks establish that the instructions are present; they do not
+prove a model will always follow them. No new paid run is required for installation.
+
+
+### Connected Results and starting another match
+
+The normal local web app renders the verified strategy with clickable team bubbles,
+phase-specific plans, shared robot/opponent explanation rows, and gold highlighting
+only for a surviving assignment explicitly called primary scorer. Gold is a role
+label, not an inferred ranking. The 2026 field reference is optional, labeled, and
+contains no invented robot positions or routes. No prototype-specific team numbers,
+metrics, or tactics are used in the live renderer.
+
+Use **New match** in the header to return to event selection. This clears the active
+selection, preflight and paid-approval eligibility; it does not delete saved runs.
+**Past runs** reopens a completed result with the current presentation, without a
+new scouting fetch or paid call. A new match still requires preparation, successful
+preflight, and explicit approval before its single paid generation.
+
+
+### Phase 8: local hardware profiles / pit scouting
+
+Start without a startup API request:
+
+```bash
+.venv/bin/python competition_web.py --port 8773 --no-event-refresh
+```
+
+Open `http://127.0.0.1:8773/?view=hardware` or use **Robot Profiles** in the header.
+Enter team, season and optional observed event key. Save one characteristic at a
+time with its source, observation date and verification status. Independent entries
+are retained; conflicting confirmed values are disputed. To correct a record, choose
+it under **Correct an earlier observation** and keep the same field/event context.
+Blank/Unknown is not No; hopper zero remains a real value. Hybrid is supported.
+
+Data persists in ignored `local_data/hardware/profiles.sqlite3`, independently of
+Lovat and generated outputs. Back up this directory before moving machines.
+Our/Opponent Alliance panels link to these profiles and explicitly label them as
+current pit scouting **not used in the generated strategy**. P2 model context,
+hardware citations, photos and disconnected-phone synchronization are not implemented.
+Phone layouts are provided, but the server remains loopback-only: no LAN exposure,
+login or shared-device access is enabled. No hardware observations are sent to AI.
+
+### Scout Hub and Strategy Center
+
+The default page is now **Scout Hub**, for pit and match scouts. **Lead tools** links
+to hardware review, profiles, coverage, link settings and the existing **Strategy Center**.
+These are navigation choices, not authenticated roles. The app remains localhost-only.
+
+```bash
+.venv/bin/python competition_web.py --port 8773 --no-event-refresh
+```
+
+- Scout Hub: `http://127.0.0.1:8773/`
+- Strategy Center: `http://127.0.0.1:8773/?view=strategy`
+- Lead tools: `http://127.0.0.1:8773/?view=lead`
+
+The actual Google Form responder link is configured locally; editor URLs are rejected.
+Lovat scouting opens its verified Collection install/start page, with instructions for
+using the installed app. Opening either destination never confirms submission.
+CSV exports can be pasted, column-mapped and staged unverified for explicit review.
+Valid pit answers save directly as attributed pit reports; public research approval remains separate. Private Sheets sync can
+be enabled after IUSD Google sign-in and explicit mapping; it is not active by default.
+Hardware-aware AI citations, LAN access and authenticated team permissions remain unfinished.
+See [Scout Hub setup and review instructions](docs/SCOUT_HUB.md) for limits and workflow.
+
+
+Robot Profiles now displays public TBA media inside the app. Open a team/year and
+choose **Load robot media**. The app reads that public team's year-specific
+Photos & Videos section once, then caches supported Imgur photo URLs and YouTube
+embed IDs under ignored `local_data/hardware/research_media/`. Refresh is manual;
+failed refreshes retain the previous cache. Images/videos still require access to
+the media host. No TBA API key, paid model request, Lovat call, automatic mechanism
+classification, or hardware-claim update occurs. Unknown/unsupported media formats
+are not embedded. Other research sources remain links; their content is not yet
+collected into profiles automatically.
+
+### Connected hardware sources and pit responses
+
+Lead Tools → **Pit data connection** configures private, read-only IUSD Google
+Sheets imports. Automatic checks can save new form answers every minute while the
+app runs, after school-approved Google sign-in and explicit column/date mapping.
+It is not active until setup is completed. Pit answers update Robot Profiles
+without per-answer lead approval; conflicts remain visible.
+
+Robot Profiles can read explicit labelled hardware specifications from a supplied
+Chief Delphi topic or raw GitHub technical document. Findings retain supporting
+text and source URLs and enter the same review queue; they are never automatically
+confirmed. General web discovery, visual hardware recognition and hardware-aware AI
+strategy integration remain unfinished. See [hardware connection setup](docs/HARDWARE_CONNECTIONS.md).
+
+### Lead password and source-backed robot profiles
+
+Run `.venv/bin/python set_lead_password.py` to choose the local lead password.
+The normal web app now enforces lead sign-in for strategy, settings, imports and
+hardware edits; Scout Hub and read-only Robot Profiles remain available to members.
+No password is configured automatically. See [lead access](docs/LEAD_ACCESS.md).
+
+On a profile, signed-in leads can select **Find hardware research**. The first
+live-verified source chain is 4414's 2026 TBA → Chief Delphi → team technical binder,
+which supplies cited shooter, turret and swerve facts. Other teams need supported
+technical source material; missing facts are not invented. These facts update the
+hardware profile, not the AI strategy payload. See [source discovery](docs/HARDWARE_CONNECTIONS.md).
+
+## Phase 9 — one responsive website and PWA foundation
+
+The default page is Scout Hub. Regular scouts can open the configured pit responder
+form, find the verified Lovat Collection destination and read Robot Profiles.
+Lead sign-in opens Strategy Center, saved runs, coverage and hardware review.
+Administrator sign-in separately controls external links and Sheet connection
+settings. No real member accounts, invitations or production login provider exist.
+
+```bash
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python set_lead_password.py
+# Optional administrator setup, performed privately:
+.venv/bin/python set_lead_password.py --role admin
+.venv/bin/python competition_web.py --port 8773 --no-event-refresh
+```
+
+Open **http://127.0.0.1:8773/**. This stays on this computer. `--no-event-refresh`
+uses cached event metadata at startup; manually opening/preparing an event still
+uses the existing read-only Lovat pipeline. No strategy is generated until successful
+preflight and explicit paid approval. The existing shared workflow is local-only;
+it is not ready for simultaneous hosted users.
+
+The manifest and public app icons support PWA installation where the browser offers
+it. Chrome's **Install app** control appears only after its own install event.
+Safari users can follow platform Add to Home Screen instructions after HTTPS
+hosting is configured. Phones cannot reach a laptop's 127.0.0.1 address. Device
+installation/standalone mode and cross-browser compatibility require separate
+real-device validation; this phase does not claim them tested.
+
+The worker caches only a small exact allowlist of public shell assets. Reports,
+profiles, private strategy responses and credentials are never cached by it.
+Offline submissions are not supported. New form/CSV imports wait as unverified
+observations for lead review; previously accepted history is retained.
+
+Read [local access](docs/LEAD_ACCESS.md), [PWA behavior](docs/PWA.md),
+[storage/backup operations](docs/STORAGE_OPERATIONS.md),
+[deployment blockers](docs/PHASE9_DEPLOYMENT.md) and
+[validation results](docs/PHASE9_VALIDATION.md).

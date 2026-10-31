@@ -1,0 +1,92 @@
+/* Independent pit scouting; scoped to avoid changing competition presentation. */
+.hardware-heading,.hardware-profile-heading{display:flex;justify-content:space-between;align-items:center;gap:24px;margin:24px 0 32px}
+.hardware-heading h1{font-size:42px;margin:0 0 12px}.hardware-heading p{margin:0;max-width:65ch;color:var(--muted)}
+.hardware-search{display:grid;grid-template-columns:1fr .7fr 1.7fr auto;align-items:end;gap:20px;padding:24px;background:var(--surface);border-radius:12px}
+.hardware-workspace label{display:block;font-size:16px;font-weight:600;margin-bottom:8px}.hardware-search label{margin:0}.hardware-search label span{display:block;font-size:14px;font-weight:400;color:var(--muted)}
+.hardware-workspace input,.hardware-workspace select,.hardware-workspace textarea{width:100%;min-width:0;margin:8px 0 16px;background:var(--field,#111c26);border:1px solid var(--line);color:var(--ink);padding:12px;border-radius:8px;font:inherit}
+.hardware-workspace textarea{resize:vertical}.hardware-search input{margin-bottom:0}.hardware-search button{white-space:nowrap}
+.hardware-profile-heading h2{font-size:36px;margin:0 0 8px}.hardware-profile-heading h2 span{color:var(--muted);font-size:24px}.hardware-profile-heading p{margin:0;color:var(--muted)}
+.hardware-mechanism{font-size:30px;font-weight:600;color:var(--accent);padding:16px 24px;background:var(--surface);border:1px solid var(--line);border-radius:12px;min-width:180px}
+.hardware-mechanism span{display:block;font-size:14px;color:var(--muted);margin-top:4px;font-weight:400}.hardware-mechanism[data-hardware-status=disputed]{color:var(--warning)}
+.hardware-separate{font-size:15px;color:var(--muted);margin:20px 0 28px;max-width:75ch}.hardware-empty-note{font-size:20px;color:var(--muted)}
+.hardware-composition{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(340px,1fr);gap:40px;align-items:start;margin:32px 0}.hardware-composition h2{font-size:28px;margin:0 0 20px}.hardware-editor{padding:28px;background:var(--surface);border-radius:12px}.hardware-editor>p{color:var(--muted);font-size:16px}.hardware-editor form{margin:24px 0 0}.hardware-editor button[type=submit]{width:100%;margin-top:24px}
+.hardware-facts{margin:0}.hardware-facts>div{padding:22px 0;border-top:1px solid var(--line)}.hardware-facts dt{color:var(--muted);font-size:16px}.hardware-facts dd{font-size:25px;margin:8px 0 12px;display:flex;align-items:center;justify-content:space-between;gap:20px;overflow-wrap:anywhere}.hardware-status{font-size:14px;color:var(--muted);font-weight:400}.hardware-facts [data-hardware-status=disputed] .hardware-status,.hardware-conflict{color:var(--warning)}
+.hardware-conflict{font-size:16px;max-width:65ch}.hardware-facts details{margin-top:16px}.hardware-facts summary,.hardware-history summary,.hardware-correction summary{cursor:pointer;font-size:16px}.hardware-facts li{margin:16px 0;font-size:16px;overflow-wrap:anywhere}.hardware-facts li>span{font-size:14px;color:var(--muted)}
+.hardware-editor-pair{display:grid;grid-template-columns:1fr 1fr;gap:16px}.hardware-correction{margin-top:20px;border-top:1px solid var(--line);padding-top:20px}.hardware-correction p{font-size:15px;color:var(--muted)}
+.hardware-history{border-top:1px solid var(--line);padding:24px 0;margin:32px 0}.hardware-history li{padding:16px 0;overflow-wrap:anywhere}.hardware-history li>span{display:block;font-size:14px;color:var(--muted);margin-top:8px}.hardware-history li p{font-size:16px;margin:8px 0}
+.hardware-empty{padding:40px 0}.hardware-empty p{max-width:65ch;color:var(--muted)}
+.hardware-mini{padding:24px 0;border-top:1px solid var(--line);margin-top:28px}.hardware-mini header{display:flex;align-items:center;justify-content:space-between;gap:20px}.hardware-mini h3{font-size:24px;margin:0}.hardware-mini header a{color:var(--accent);font-size:16px}.hardware-mini .hardware-mechanism{display:inline-block;font-size:24px}.hardware-mini-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin:24px 0}.hardware-mini-facts dt{font-size:14px;color:var(--muted)}.hardware-mini-facts dd{font-size:18px;margin:8px 0;overflow-wrap:anywhere}.hardware-mini-facts dd span{display:block;font-size:14px;color:var(--muted)}
+@media(max-width:850px){.hardware-composition{grid-template-columns:1fr;gap:28px}.hardware-search{grid-template-columns:1fr 1fr}.hardware-search label:nth-of-type(3){grid-column:1/-1}.hardware-search button{grid-column:1/-1}.hardware-heading{align-items:flex-start}.hardware-heading h1{font-size:34px}}
+@media(max-width:520px){.hardware-heading{flex-direction:column}.hardware-profile-heading{align-items:flex-start;flex-direction:column}.hardware-mechanism{font-size:26px}.hardware-editor{padding:20px}.hardware-search{padding:20px;gap:16px}.hardware-editor-pair{grid-template-columns:1fr;gap:0}.hardware-mini-facts{grid-template-columns:1fr 1fr}.hardware-mini header{align-items:flex-start;flex-direction:column}.hardware-facts dd{font-size:23px}}
+
+.hardware-search{grid-template-columns:minmax(200px,1fr) minmax(160px,.6fr) auto;max-width:1000px}
+.hardware-research{margin:28px 0 36px;padding:24px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.hardware-research h2{font-size:26px;margin:0 0 10px}
+.hardware-research>p{font-size:17px;color:var(--muted);max-width:85ch;line-height:1.6}
+.hardware-source-links{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:24px 0}
+.hardware-source-links a{display:flex;flex-direction:column;gap:10px;padding:20px;border:1px solid var(--line);border-radius:8px;text-decoration:none;background:var(--surface);min-width:0}
+.hardware-source-links strong{font-size:20px;color:var(--ink)}
+.hardware-source-links span{font-size:16px;color:var(--muted)}
+.hardware-source-links .hardware-source-action{margin-top:auto;padding-top:12px;color:var(--accent);font-weight:600}
+.hardware-source-links a:hover{background:var(--secondary,#283a49);border-color:var(--accent)}
+.hardware-source-links a:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+.hardware-research .hardware-research-boundary{font-size:16px;max-width:95ch}
+.hardware-observation-scope{margin:20px 0}.hardware-observation-scope summary{cursor:pointer;font-size:16px}
+@media(max-width:850px){.hardware-source-links{grid-template-columns:repeat(2,minmax(0,1fr))}.hardware-search{grid-template-columns:1fr 1fr}.hardware-search button{grid-column:1/-1}}
+@media(max-width:520px){.hardware-source-links{grid-template-columns:1fr}}
+
+.robot-media{margin:32px 0;padding:28px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.robot-media>header{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:24px}
+.robot-media h2{font-size:28px;margin:0 0 8px}.robot-media p{font-size:17px;color:var(--muted);max-width:85ch;line-height:1.6}
+.robot-media header form{margin:0;flex-shrink:0}
+.robot-media-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;max-width:1250px}
+.robot-media-gallery figure{margin:0;min-width:0}.robot-media-gallery img{display:block;width:100%;max-height:480px;object-fit:contain;background:var(--surface);border-radius:8px}
+.robot-media-gallery iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:8px}
+.robot-media-gallery figcaption{font-size:16px;color:var(--muted);margin-top:12px}
+.robot-media-gallery details{margin-top:16px}.robot-media-gallery summary,.hardware-more-research>summary{display:inline-flex;align-items:center;min-height:48px;padding:12px 18px;background:var(--secondary,#283a49);border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:17px;font-weight:600}
+.robot-media-gallery details[open] img{max-height:none;margin-top:20px}
+.robot-media .media-cache-note{font-size:14px}.robot-media .media-source-note{font-size:15px;margin-top:24px}.media-source-note a{color:var(--accent)}
+.hardware-more-research{margin:24px 0 32px}
+@media(max-width:650px){.robot-media>header{display:block}.robot-media header form{margin-top:20px}.robot-media-gallery{grid-template-columns:minmax(0,1fr)}}
+
+.robot-media-gallery figure{max-width:640px}
+
+.hardware-research-connect,.hardware-pending{margin:24px 0;padding:24px 0;border-top:1px solid var(--line)}
+.hardware-research-connect>summary{font-size:19px;cursor:pointer;min-height:48px}
+.hardware-research-connect>p{max-width:80ch;color:var(--muted);font-size:17px}
+.hardware-research-connect form{max-width:850px}.hardware-research-connect label{margin:16px 0}
+.hardware-research-connect input{width:100%;margin-top:8px}
+.hardware-research-connect .research-confirm{display:flex;align-items:flex-start;gap:12px;font-size:17px}
+.research-confirm input{width:24px;min-height:24px;flex-shrink:0;margin:0}
+.hardware-pending h2{font-size:26px}.hardware-pending article{padding:16px 0;border-bottom:1px solid var(--line)}
+.hardware-pending h3{font-size:20px;margin:0 0 8px}.hardware-pending p{white-space:pre-wrap;overflow-wrap:anywhere;font-size:17px;max-width:90ch;color:var(--muted)}
+
+.hardware-workspace[data-readonly=true] .hardware-composition{grid-template-columns:1fr}
+.lead-session-lock{display:flex;justify-content:flex-end;margin:0 0 20px}
+
+/* Phase 9: profiles stay available on the same phone/tablet website. */
+.hardware-workspace,.hardware-search>*{min-width:0}
+.hardware-workspace summary{min-height:48px;padding-top:10px;padding-bottom:10px}
+.hardware-workspace button,.hardware-workspace input,.hardware-workspace select,.hardware-workspace textarea{font-size:16px}
+.hardware-workspace .hardware-research article{overflow-wrap:anywhere}
+@media(max-width:850px){
+ .hardware-search{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none}
+ .hardware-profile-heading{flex-wrap:wrap}
+ .hardware-source-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .hardware-editor{min-width:0}
+}
+@media(max-width:520px){
+ .hardware-heading h1{font-size:32px}
+ .hardware-profile-heading h2{font-size:30px}
+ .hardware-search{grid-template-columns:repeat(2,minmax(0,1fr));padding:20px 16px}
+ .hardware-search button{grid-column:1/-1}
+ .hardware-composition{gap:24px;margin-top:24px}
+ .hardware-editor{padding:24px 16px}
+ .hardware-facts dd{flex-wrap:wrap;gap:8px 16px}
+ .hardware-mini-facts{grid-template-columns:1fr 1fr;gap:16px}
+ .hardware-source-links{grid-template-columns:1fr}
+ .robot-media-gallery{grid-template-columns:minmax(0,1fr);gap:24px}
+ .robot-media header button{width:100%}
+ .hardware-mechanism{min-width:0;max-width:100%}
+ .hardware-research-connect button{white-space:normal}
+}

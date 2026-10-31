@@ -1,0 +1,8 @@
+:root{color-scheme:dark}
+.ronin-connection{margin:0;padding:14px 24px;background:#29251e;color:#efc77d;font:500 16px/1.5 Barlow,Arial,sans-serif;position:relative;z-index:10}
+.ronin-connection[hidden]{display:none}
+.ronin-install{min-height:44px;padding:10px 18px;border:1px solid #78d5db;border-radius:10px;background:#18222d;color:#78d5db;font:600 16px/1.25 Barlow,Arial,sans-serif;cursor:pointer}
+.ronin-install:hover{background:#283a49}.ronin-install:focus-visible{outline:2px solid #78d5db;outline-offset:4px}
+.offline-page{margin:0;background:#10161e;color:#f0f5f8;font:18px/1.6 Arial,sans-serif;min-height:100dvh;box-sizing:border-box;padding:clamp(24px,6vw,80px)}
+.offline-page main{max-width:640px;margin:8vh auto}.offline-page img{width:72px;height:72px}.offline-page h1{font-size:clamp(32px,5vw,48px);line-height:1.15;margin:28px 0 18px;letter-spacing:-.025em}.offline-page p{color:#afbfcb}.offline-page a{display:inline-block;margin-top:18px;padding:13px 24px;background:#78d5db;color:#102027;border-radius:10px;text-decoration:none;font-weight:700}.offline-page a:focus-visible{outline:3px solid #f0f5f8;outline-offset:5px}
+@media(display-mode:standalone){body{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}}

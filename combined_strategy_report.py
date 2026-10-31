@@ -17,6 +17,15 @@ def evidence_lines(items, payload):
             rendered[0] = rendered[0].replace("- Team", "- Historical baseline — Team", 1)
             lines.extend(rendered)
             continue
+        if ref["source"] == "hardware":
+            snapshot = payload["hardwareSnapshot"]
+            claim = next(claim for claim in snapshot["teams"][str(ref["teamNumber"])]["claims"]
+                         if claim["claimId"] == ref["claimId"])
+            lines.append(f"- Hardware — Team {ref['teamNumber']}: {claim['field']} = "
+                         + json.dumps(ref["value"], ensure_ascii=False))
+            lines.append("  Source: " + claim["source"] + "; observed: " + claim["observedAt"])
+            lines.append("  Model rationale: " + ref["whyRelevant"])
+            continue
         team = payload[ref["alliance"]][str(ref["teamNumber"])]
         matches = team["currentEvent"]["data"]["matches"]
         match = next(m for m in matches if m["matchIdentity"] == ref["matchIdentity"])
