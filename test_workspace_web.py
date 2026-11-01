@@ -144,7 +144,9 @@ class WorkspaceWebTests(TestCase):
         section=page.split('<h2>What we know</h2>',1)[1].split('</section>',1)[0]
         for value in ('Swerve','Tank','Yes','No','Collect and score','Pit reports differ','not independently verified'):
             self.assertIn(value,section)
-        self.assertNotIn('Pit report',self.request(None,'view=hardware&team=99991&season=2026')[1])
+        public=self.request(None,'view=hardware&team=99991&season=2026')[1]
+        self.assertIn('Swerve',public);self.assertIn('Tank',public)
+        self.assertNotIn('Pit scouting reports</h2>',public)
     def test_harmless_csv_preview_survives_redirect_without_invalidating_preflight(self):
         row=self.ready(self.a)
         response,_=self.post(self.a,'review-preview',query='view=review',csv_text='Team,Year,Field,Value,Source,Date\n99991,2026,mechanism,shooter,Synthetic,2026-10-30\n')

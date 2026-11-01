@@ -137,10 +137,12 @@ def render_hardware(app, team=None, season=2026, event_key=''):
     out+='<div class="hardware-profile-heading"><div><h2>Team '+e(team)+' <span>'+e(season)+'</span></h2>'
     if event_key: out+='<p>'+e(event_key)+'</p>'
     out+='</div>'
-    responses=[]
+    # The public profile shows only the explicitly selected robot answers below;
+    # complete source submissions stay available only to signed-in members.
+    from pit_response_store import PitResponseStore
+    responses=(PitResponseStore(app.hardware).for_team(int(team),int(season))
+               if app.hardware.path.exists() else [])
     if getattr(app,'can_view_pit',False):
-        from pit_response_store import PitResponseStore
-        responses=PitResponseStore(app.hardware).for_team(int(team),int(season))
         out+='<section class="pit-reports"><h2>Pit scouting reports</h2>'
         if not responses:out+='<p>No pit reports have been imported for this team and year.</p>'
         for response in responses:
