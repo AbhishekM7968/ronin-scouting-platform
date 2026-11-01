@@ -13,7 +13,7 @@ from durable_strategy import DurableBackend
 from platform_store import AccessDenied,StateConflict
 
 ADMIN_VIEWS={'admin','connections','scout-settings'}
-ADMIN_ACTIONS={'scout-links-save','sheet-preview','sheet-save','member-update'}
+ADMIN_ACTIONS={'scout-links-save','sheet-preview','sheet-save','sheet-sync-now','sheet-sync-responses','member-update'}
 PUBLIC_VIEWS={'','hub','hardware'}
 
 
@@ -69,6 +69,7 @@ class WorkspaceRouter:
         if role not in ('lead','admin'):
             with self.map_lock:
                 self.public_app.lead_access=False;self.public_app.access_role='scout';self.public_app.csrf=csrf or self.csrf
+                self.public_app.can_view_pit=bool(user)
                 env['wsgi.input']=io.BytesIO(body)
                 captured=[];out=b''.join(self.public_app(env,lambda s,h:captured.append((s,h))))
                 if self.mode=='production':out=out.replace(b'/?view=lead',b'/auth/login')
@@ -96,6 +97,7 @@ class WorkspaceRouter:
                            hardware_path=self.public_app.hardware.path,scout_links_path=self.public_app.scout_links.path)
         app.host=self.host;app.origin=self.origin;app.csrf=csrf;app.lead_access=True;app.access_role=user['role'];app.can_generate=user['role']=='admin' and user['can_generate'] and not self.paid_disabled
         app.paid_disabled=self.paid_disabled
+        app.can_view_pit=True
         app.platform_store=self.store;app.current_user=user;app.auth_mode=self.mode
         ui=row['state'].get('ui',{})
         for key in ('import_draft','sheet_draft','scout_message','hardware_message','message'):

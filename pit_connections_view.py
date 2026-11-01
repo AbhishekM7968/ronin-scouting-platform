@@ -25,8 +25,19 @@ def render_connections(app):
         out+=app.form('sheet-sync-now','<button type="submit">Check for new responses</button>')
     url=(draft or config or pending).get('sheetUrl','');tab=(draft or config or pending).get('tab','')
     from pathlib import Path
-    signed_in=(Path(__file__).resolve().parent/'local_data/hardware/google_sheets_token.json').is_file()
+    import os
+    configured=os.getenv('RONIN_SHEETS_CREDENTIAL_FILE','').strip()
+    credential_path=Path(configured) if configured else Path(__file__).resolve().parent/'local_data/hardware/google_sheets_token.json'
+    signed_in=credential_path.is_absolute() and not credential_path.is_symlink() and credential_path.is_file()
     if not signed_in:out+='<p class="connection-next-step"><strong>Google Sheets is not connected.</strong> Configure the response sheet and authorize read-only access before importing answers.</p>'
+    response_status=sync.response_status()
+    out+='<section><h2>Import pit reports into profiles</h2><p>Each response remains separate and is labeled as team-reported. Existing records are not overwritten.</p>'
+    if response_status:
+        out+='<p role="status">Last check: '+e(response_status.get('checkedAt',''))+' · '+e(response_status.get('state','unknown'))
+        if 'received' in response_status:out+=' · '+e(response_status['received'])+' responses · '+e(response_status.get('added',0))+' new · '+e(response_status.get('duplicates',0))+' already imported · '+e(len(response_status.get('invalidRows',[])))+' need correction'
+        out+='</p>'
+    sync_form='<label>Response Google Sheet URL<input type="url" name="sheet_url" required value="'+e(url)+'"></label><label>Response tab name<input name="sheet_tab" required value="'+e(tab)+'"></label><label>Season<input type="number" name="season" min="1990" max="2200" required></label><label>Event key<input name="event" required maxlength="100" placeholder="For example, 2026cabl"></label><button type="submit">Sync pit responses</button>'
+    out+=app.form('sheet-sync-responses',sync_form)+'</section>'
     out+=app.form('sheet-preview','<label>Response Google Sheet URL<input type="url" name="sheet_url" required value="'+e(url)+'"></label><label>Response tab name<input name="sheet_tab" required value="'+e(tab)+'"></label><button type="submit">Read response columns</button>')
     out+='<details class="scout-steps"><summary>Set up private Google access</summary><p>Use a Google Cloud project with Sheets API enabled and a Desktop OAuth client. For an IUSD account, the school may need to approve the app. Keep that client JSON under ignored local_data/, set GOOGLE_OAUTH_CLIENT_FILE in .env to its path, then run .venv/bin/python connect_google_sheets.py. Sign in with the Gmail or IUSD account that can read this Sheet. Do not make the Sheet public or bypass school policy.</p><p>This app requests read-only Sheets access. Your Google login in Chrome does not automatically authorize the local Python app. No service account is used. Sharing remains restricted to the accounts you selected.</p></details>'
     mapping_draft=draft or (pending if pending.get('headers') and not config else None)

@@ -108,7 +108,9 @@ class WorkspaceWebTests(TestCase):
         self.assertEqual(self.row(self.a)['status'],'prepared')
     def test_admin_actions_cannot_be_invoked_by_lead_on_public_page(self):
         self.request(self.a)
-        for action in ('member-update','scout-links-save','sheet-save'):
+        response,_=self.post(self.a,'sheet-sync-now',query='view=connections')
+        self.assertEqual(response[0],'403 Forbidden')
+        for action in ('member-update','scout-links-save','sheet-save','sheet-sync-responses'):
             self.assertEqual(self.post(self.a,action,query='view=hub')[0][0],'403 Forbidden')
         for query in ('view=admin','view=connections','view=scout-settings'):
             self.assertEqual(self.request(self.a,query)[0][0],'403 Forbidden')
@@ -117,6 +119,18 @@ class WorkspaceWebTests(TestCase):
         self.assertEqual(response[0],'200 OK');self.assertNotIn('value="hardware-save"',page)
         response,_=self.request(None,'view=strategy',{'action':'generate','consent':'yes','csrf':self.router.csrf})
         self.assertEqual(response[0],'403 Forbidden')
+    def test_pit_and_lovat_profile_are_shown_only_to_signed_in_members(self):
+        from pit_response_store import PitResponseStore
+        PitResponseStore(self.public.hardware).import_rows(
+            [['Timestamp','Team Number','Climb'],['10/31/2026 10:00','99991','fixture-private-climb-value']],
+            'fixture',2026,'2026cabl')
+        self.client.get_team_analysis.return_value={'autoPoints':12.5}
+        query='view=hardware&team=99991&season=2026'
+        self.assertNotIn('fixture-private-climb-value',self.request(None,query)[1])
+        page=self.request(self.scout,query)[1]
+        self.assertIn('fixture-private-climb-value',page);self.assertIn('2026cabl',page)
+        self.assertIn('12.5',page);self.assertIn('not been independently verified',page)
+        self.assertNotIn('Authorization',page)
     def test_harmless_csv_preview_survives_redirect_without_invalidating_preflight(self):
         row=self.ready(self.a)
         response,_=self.post(self.a,'review-preview',query='view=review',csv_text='Team,Year,Field,Value,Source,Date\n99991,2026,mechanism,shooter,Synthetic,2026-10-30\n')

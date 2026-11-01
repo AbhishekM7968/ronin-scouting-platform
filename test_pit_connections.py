@@ -127,6 +127,11 @@ class PitConnectionTests(TestCase):
         self.assertIn('A1%3ACV502',args.args[0])
         self.assertFalse(args.kwargs['allow_redirects'])
         self.assertEqual(args.kwargs['params']['majorDimension'],'ROWS')
+    def test_hosted_sheet_credential_path_requires_absolute_path(self):
+        import os
+        with patch.dict(os.environ,{'RONIN_SHEETS_CREDENTIAL_FILE':'relative-token.json'}):
+            with self.assertRaisesRegex(ValueError,'absolute'):
+                read_sheet('FictionalSheet','Responses')
     def test_sheet_access_denial_does_not_expose_google_error_or_token(self):
         import json
         import pit_sheet_sync

@@ -60,11 +60,20 @@ Set secrets in Render's environment settings, never in Git or browser code:
 | `RONIN_TRUSTED_PROXY_IPS` | Not used in Render mode; required only for the separate explicitly trusted local proxy mode. |
 | `RONIN_BOOTSTRAP_GOOGLE_SUB` | One-time, verified numeric Google subject, used only by the operator command below; remove immediately afterward. |
 | `RONIN_DATA_DIR` | `/var/data/ronin` on the persistent disk. |
+| `RONIN_SHEETS_CREDENTIAL_FILE` | Absolute path of the server-only read-only Sheets OAuth credential, for example `/etc/secrets/google_sheets_token.json`. Do not commit or paste it in chat. |
 | `LOVAT_TOKEN` | Server-only Lovat credential. |
 | `OPENAI_API_KEY` | Server-only OpenAI credential. |
 | `RONIN_DISABLE_PAID_AI` | Set to `true` for staging without an OpenAI key; server rejects generation. |
 | `OPENAI_MODEL` | Approved model configured for the project. |
 | `RONIN_ENCODING` | Optional tokenizer encoding; defaults to `o200k_base`. |
+
+Use Render's Secret Files feature for the read-only Sheets authorization; keep the
+file out of Git and only grant it access to the intended response spreadsheet.
+The administrator can enter the sheet URL, tab, season and event in Pit data
+connection and select **Sync pit responses**. Original responses are retained
+separately, marked as team-reported, and exact repeated rows are deduplicated.
+The import does not establish that submission time equals observation time and
+does not convert reported statements into verified hardware claims.
 
 Google's documented discovery example uses `https://oauth2.googleapis.com` for
 token exchange and `https://www.googleapis.com` for signing keys, in addition to

@@ -29,7 +29,9 @@ def sheet_id(url):
 
 def read_sheet(identifier, tab):
     """One bounded GET using the user-authorized IUSD account; read-only scope."""
-    credentials_path=Path(__file__).resolve().parent/'local_data/hardware/google_sheets_token.json'
+    configured=os.getenv('RONIN_SHEETS_CREDENTIAL_FILE','').strip()
+    credentials_path=Path(configured) if configured else Path(__file__).resolve().parent/'local_data/hardware/google_sheets_token.json'
+    if not credentials_path.is_absolute():raise ValueError('Google Sheets credential path must be absolute.')
     if not credentials_path.is_file():raise ValueError('Sign in with the account that can read the Sheet using connect_google_sheets.py first.')
     try:
         from google.oauth2.credentials import Credentials
@@ -114,6 +116,27 @@ class PitSheetSync:
     def preview(self,url,tab):
         text,headers=values_csv(self.reader(sheet_id(url),tab))
         return {'text':text,'headers':headers}
+    def sync_responses(self,url,tab,season,event_key):
+        """Import complete source rows; never turn team statements into verified facts."""
+        if not self.lock.acquire(blocking=False):return {'state':'busy'}
+        try:
+            from pit_response_store import PitResponseStore
+            identifier=sheet_id(url)
+            if not isinstance(tab,str) or not tab.strip() or len(tab)>100:raise ValueError('Invalid sheet tab.')
+            values=self.reader(identifier,tab.strip())
+            values_csv(values)  # Apply the same size and shape limits as the review importer.
+            result=PitResponseStore(self.queue.hardware).import_rows(values,identifier,season,event_key)
+            status={'state':'partial' if result['invalidRows'] else 'ok','checkedAt':datetime.now(timezone.utc).isoformat(),**result}
+        except Exception:
+            status={'state':'error','message':'Could not import responses. Check Google access, event, and team numbers. Existing data was preserved.','checkedAt':datetime.now(timezone.utc).isoformat()}
+        try:self._write('pit_response_sync_status.json',status);return status
+        finally:self.lock.release()
+    def response_status(self):
+        try:
+            path=self.root/'pit_response_sync_status.json'
+            if path.is_symlink() or path.stat().st_size>20000:return {}
+            data=json.loads(path.read_text());return data if isinstance(data,dict) else {}
+        except (OSError,ValueError):return {}
     def sync(self):
         if not self.lock.acquire(blocking=False):return {'state':'busy'}
         try:

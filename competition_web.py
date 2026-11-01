@@ -75,6 +75,9 @@ class CompetitionApp:
             elif action=='sheet-sync-now':
                 result=self.pit_sync.sync()
                 self.scout_message=('Responses checked; new observations wait in hardware review.' if result['state'] in ('ok','partial') else 'Could not sync responses. Check Google access and mappings.')
+            elif action=='sheet-sync-responses':
+                result=self.pit_sync.sync_responses(get('sheet_url'),get('sheet_tab'),int(get('season')),get('event'))
+                self.scout_message=('Responses imported. '+str(result['added'])+' new; '+str(result['duplicates'])+' already present; '+str(len(result['invalidRows']))+' need team-number correction.' if result['state'] in ('ok','partial') else 'Could not import responses. Check Google access and event details.')
             elif action=='scout-links-save':
                 self.scout_links.save(get('pit_url'),get('lovat_url'))
                 self.scout_message='Scouting links saved.'
@@ -170,7 +173,7 @@ class CompetitionApp:
                 if not secrets.compare_digest(get('csrf'), self.csrf):
                     start('403 Forbidden', headers); return [b'Invalid form.']
                 action = get('action')
-                if action in ('scout-links-save','review-preview','review-import','review-discard','review-decision','sheet-preview','sheet-save','sheet-sync-now'):
+                if action in ('scout-links-save','review-preview','review-import','review-discard','review-decision','sheet-preview','sheet-save','sheet-sync-now','sheet-sync-responses'):
                     location=self.scout_post(action,get)
                     start('303 See Other',headers+[('Location',location)]);return [b'']
                 elif action == 'hardware-discover':
