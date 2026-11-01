@@ -58,6 +58,16 @@ class ScoutRoutesTests(unittest.TestCase):
         self.assertIn('href="/?view=lead"', page)
         self.assertIn('href="/?view=hardware"', page)
 
+    def test_admin_returns_to_simple_scout_navigation_without_losing_lead_access(self):
+        from app_navigation import app_navigation
+        hub = app_navigation('hub', 'admin')
+        self.assertIn('href="/?view=lead"', hub)
+        self.assertNotIn('href="/?view=admin"', hub)
+        self.assertNotIn('href="/?view=strategy"', hub)
+        lead = app_navigation('lead', 'admin')
+        self.assertIn('href="/?view=admin"', lead)
+        self.assertIn('href="/?view=strategy"', lead)
+
     def test_lead_workspace_buttons_and_hardware_boundary_are_clear(self):
         page = self.request('view=lead')[1]
         for label in ('Open pit reports', 'Open Strategy Center', 'Find a robot',

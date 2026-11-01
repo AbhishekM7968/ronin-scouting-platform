@@ -37,6 +37,11 @@ class ProductionTests(TestCase):
         with patch.dict('os.environ',{'LOVAT_TOKEN':'offline-fixture','RONIN_DISABLE_PAID_AI':'true'},clear=True):
             app=create_app(data_root=self.root/'data',config=self.config,trusted_proxies=('127.0.0.1',))
         self.assertTrue(app.router.paid_disabled)
+    def test_production_uses_build_tokenizer_cache_without_download(self):
+        import os
+        with patch.dict('os.environ',self.env,clear=True), patch('socket.socket.connect',side_effect=AssertionError('No external I/O')):
+            create_app(data_root=self.root/'data',config=self.config,trusted_proxies=('127.0.0.1',))
+            self.assertTrue(os.environ['TIKTOKEN_CACHE_DIR'].endswith('.venv/tokenizer-cache'))
     def test_proxy_addresses_are_exact_ips_not_wildcards_networks_or_hostnames(self):
         self.assertEqual(proxy_addresses('127.0.0.1,::1'),('127.0.0.1','::1'))
         for value in ('','*','127.0.0.0/8','localhost','127.0.0.1,evil'):

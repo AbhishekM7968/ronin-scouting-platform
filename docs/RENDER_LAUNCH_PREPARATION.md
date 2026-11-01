@@ -20,8 +20,10 @@ depends on Render's public TLS edge; validate it in staging before real team use
 - Set `RONIN_DATA_DIR=/var/data/ronin`; both SQLite databases and all strategy
   outputs must remain below this directory. The database lock relies on the
   same local filesystem; do not add replicas or mount a network filesystem.
-- Build command: `python -m pip install -r requirements.txt`. Start command:
+- Build command: `python -m pip install -r requirements.txt && python setup_competition_tokenizer.py`. Start command:
   `python production_web.py --render`; this binds `0.0.0.0` on `PORT`.
+  The tokenizer setup downloads the public vocabulary during build; strategy
+  preparation only reads that local cache and makes no tokenizer download.
 - Leave the HTTP health-check path unset to use Render's default TCP health
   check. Choose a service name first so the exact `onrender.com` origin is known.
   Creating the web service launches a deployment and requires user approval.

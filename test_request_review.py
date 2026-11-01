@@ -41,8 +41,16 @@ class RequestReviewTests(unittest.TestCase):
         button=next(b for b in Controls(page).buttons if b.get('class')=='generate')
         self.assertIn('disabled',button);self.assertEqual(button['data-credential-ready'],'false')
         self.assertIn('OpenAI key: not configured',page)
-        self.assertIn('restart the app',page)
+        self.assertIn('Ask an administrator to configure the server key',page)
         self.assertIn('No automatic retry',page)
+
+    def test_staging_disabled_is_explained_even_if_key_exists(self):
+        self.app.paid_disabled=True
+        self.app.can_generate=False
+        page=self.render('test-only-secret-do-not-render')
+        self.assertIn('AI generation is disabled for staging.',page)
+        self.assertNotIn('test-only-secret-do-not-render',page)
+        self.assertIn('disabled',next(b for b in Controls(page).buttons if b.get('class')=='generate'))
 
     def test_configured_key_is_never_serialized_or_claimed_valid(self):
         page=self.render('test-only-secret-do-not-render')

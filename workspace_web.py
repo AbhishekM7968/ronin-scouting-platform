@@ -95,6 +95,7 @@ class WorkspaceRouter:
         app=CompetitionApp(backend,recent_path=owner_output/'recent.json',catalog=self.public_app.catalog,
                            hardware_path=self.public_app.hardware.path,scout_links_path=self.public_app.scout_links.path)
         app.host=self.host;app.origin=self.origin;app.csrf=csrf;app.lead_access=True;app.access_role=user['role'];app.can_generate=user['role']=='admin' and user['can_generate'] and not self.paid_disabled
+        app.paid_disabled=self.paid_disabled
         app.platform_store=self.store;app.current_user=user;app.auth_mode=self.mode
         ui=row['state'].get('ui',{})
         for key in ('import_draft','sheet_draft','scout_message','hardware_message','message'):
@@ -128,9 +129,8 @@ class WorkspaceRouter:
             self.store.update_workspace_state(row['id'],user['id'],state,row['revision'])
         status,headers=captured[0]
         if self.mode=='production' and status.startswith('200'):
-            logout=('<form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="'+escape(csrf,quote=True)+'"><button type="submit" class="secondary">Sign out</button></form>').encode()
-            import re
-            out=re.sub(rb'(<main[^>]*>)',lambda m:m[1]+logout,out,count=1)
+            logout=('<form class="session-signout" method="post" action="/auth/logout"><input type="hidden" name="csrf" value="'+escape(csrf,quote=True)+'"><button type="submit" class="secondary">Sign out</button></form>').encode()
+            out=out.replace(b'</nav>', logout+b'</nav>', 1)
         headers=[(k,v) for k,v in headers if k.lower()!='content-length']
         cookie=f'{cookie_name}={row["id"]}; HttpOnly; SameSite=Strict; Path=/; Max-Age=14400'
         if self.origin.startswith('https:'):cookie+='; Secure'

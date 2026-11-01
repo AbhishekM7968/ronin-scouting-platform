@@ -39,6 +39,8 @@ def request_review(app, review):
     key = os.getenv('OPENAI_API_KEY', '').strip()
     ready = bool(key and key != 'your_openai_api_key_here')
     allowed=getattr(app,'can_generate',True)
+    paid_disabled=getattr(app,'paid_disabled',False)
+    allowed=allowed and not paid_disabled
     evidence_ready=True
     if prepared.get('package'):
         from match_readiness import assess_readiness
@@ -94,10 +96,13 @@ def request_review(app, review):
     extra_details = source_details + '<details class="review-cautions"><summary>All warnings and limitations (' + str(len(review['warnings'])) + ')</summary><ul class="review-warnings">' + ''.join('<li>' + e(w) + '</li>' for w in review['warnings']) + '</ul></details>'
     extra_details += '<details class="technical"><summary>Token estimate &amp; coverage details</summary><p>' + str(review['tokens']) + ' approximate input tokens; ' + str(review['bytes']) + ' input bytes. Maximum ' + e(prepared['request']['max_output_tokens']) + ' output tokens.</p><p>Conservative allowance includes cache-write pricing. Actual usage and billing may differ. Populated timelines are not proof of valid events; see evidence verification.</p><pre>' + e(json.dumps({'coverage': review['coverage'], 'sourceSnapshot': snapshot}, indent=2)) + '</pre></details>'
     out += '<aside class="generation-station" aria-labelledby="generation-title"><h3 id="generation-title">Generate this match strategy</h3><p>One GPT-5.6 Terra strategy request for <strong>' + e(review['alliance'].upper()) + ' alliance</strong>.</p><div class="cost-review"><span>Estimated allowance</span><strong>$' + f'{review["costAllowanceUSD"]:.3f}' + '</strong><p>Not a guaranteed spending cap. Actual token usage determines billing.</p></div>'
-    out += '<div class="credential-status" data-credential-ready="' + str(ready).lower() + '"><strong>OpenAI key: ' + ('configured' if ready else 'not configured') + '</strong><p>' + ('Loaded on the server only. Account access and billing have not been tested.' if ready else 'Add OPENAI_API_KEY to your local .env, then restart the app and prepare this match again. Never enter a key in this page.') + '</p></div>'
+    if paid_disabled:
+        out += '<div class="credential-status"><strong>AI generation is disabled for staging.</strong><p>You can review scouting data; no paid strategy request can be sent.</p></div>'
+    else:
+        out += '<div class="credential-status" data-credential-ready="' + str(ready).lower() + '"><strong>OpenAI key: ' + ('configured' if ready else 'not configured') + '</strong><p>' + ('Loaded on the server only. Account access and billing have not been tested.' if ready else 'Ask an administrator to configure the server key. Never enter a key in this page.') + '</p></div>'
     controls = '<input type="hidden" name="request" value="' + e(prepared['requestSha256']) + '"><label class="consent"><input type="checkbox" name="consent" value="yes" required><span>I approve one paid call for this request.</span></label>'
     if not allowed or not evidence_ready:
-        out+='<p role="status">'+('Paid generation is not authorized for this member.' if not allowed else 'No usable scouting evidence. Inspect sources before preparing a paid request.')+'</p>'
+        out+='<p role="status">'+('AI generation is disabled for staging.' if paid_disabled else 'Paid generation is not authorized for this member.' if not allowed else 'No usable scouting evidence. Inspect sources before preparing a paid request.')+'</p>'
     controls += '<button type="submit" class="generate" data-credential-ready="' + str(ready and allowed and evidence_ready).lower() + '"' + ('' if ready and allowed and evidence_ready else ' disabled') + '>Generate Strategy</button><p class="help" data-approval-hint>' + ('Check the approval box to enable generation.' if ready else 'Generation is unavailable until the server key is configured.') + '</p><p class="generation-boundary">One submission. No automatic retry. The returned strategy is evidence-checked before display.</p><noscript><p>JavaScript is unavailable. Required consent and server payment protections remain active; wait for navigation after submitting.</p></noscript>'
     out += app.form('generate', controls) + '</aside></div><div class="review-extra-details">' + extra_details + '</div></section>'
     return out

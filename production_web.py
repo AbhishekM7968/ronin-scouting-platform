@@ -107,6 +107,8 @@ class OperationalBoundary:
 
 def create_app(*,root=None,data_root=None,config=None,trusted_proxies=None,logger=None,render_mode=False):
     """Construct the app without remote I/O or automatically provisioning members."""
+    # The build step caches the tokenizer; request handling never downloads it.
+    os.environ.setdefault('TIKTOKEN_CACHE_DIR', str(Path(__file__).resolve().parent / '.venv/tokenizer-cache'))
     try:config=config or OIDCConfig.from_env()
     except (ValueError,TypeError):raise StartupError('Production identity configuration is invalid.') from None
     if config is None:raise StartupError('Production identity is not configured.')

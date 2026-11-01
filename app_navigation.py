@@ -16,7 +16,7 @@ def app_navigation(active,role=None):
     destinations = (('hub', 'Scout Hub'), ('hardware', 'Robot Profiles'), ('lead', 'Lead Tools')) if active in ('hub', 'hardware') else DESTINATIONS
     if role=='scout':
         destinations=(('hub','Scout Hub'),('hardware','Robot Profiles'),('lead','Lead sign-in'))
-    elif role in ('lead','admin'):
+    elif role in ('lead','admin') and active not in ('hub', 'hardware'):
         destinations=DESTINATIONS + ((('admin','Administration'),) if role=='admin' else ())
     for view, label in destinations:
         current = ' aria-current="page"' if view == active else ''
@@ -30,5 +30,7 @@ NAVIGATION_STYLE = '''
 .app-navigation a:hover{background:var(--secondary,#283a49);color:var(--ink);border-color:var(--accent)}
 .app-navigation a[aria-current=page]{background:var(--accent);border-color:var(--accent);color:#102027}
 .app-navigation a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.app-navigation .session-signout{margin-left:auto;display:flex}
+.app-navigation .session-signout button{min-height:48px;padding:12px 18px}
 @media(max-width:520px){.app-navigation{gap:8px}.app-navigation a{flex:1 1 140px;font-size:16px;padding:12px}}
 '''
