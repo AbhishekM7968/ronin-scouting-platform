@@ -28,9 +28,12 @@ def render_connections(app):
     import os
     configured=os.getenv('RONIN_SHEETS_CREDENTIAL_FILE','').strip()
     credential_path=Path(configured) if configured else Path(__file__).resolve().parent/'local_data/hardware/google_sheets_token.json'
-    signed_in=credential_path.is_absolute() and not credential_path.is_symlink() and credential_path.is_file()
+    from pit_sheet_sync import safe_credential_path
+    signed_in=credential_path.is_absolute() and safe_credential_path(credential_path) and credential_path.is_file()
     if not signed_in:out+='<p class="connection-next-step"><strong>Google Sheets is not connected.</strong> Configure the response sheet and authorize read-only access before importing answers.</p>'
     response_status=sync.response_status()
+    if sync.response_config():out+='<p>Automatic checks run every five minutes while the website is running.</p>'
+    else:out+='<p>Sync once to enable automatic checks for this event every five minutes while the website is running.</p>'
     out+='<section><h2>Import pit reports into profiles</h2><p>Each response remains separate and is labeled as team-reported. Existing records are not overwritten.</p>'
     if response_status:
         out+='<p role="status">Last check: '+e(response_status.get('checkedAt',''))+' · '+e(response_status.get('state','unknown'))

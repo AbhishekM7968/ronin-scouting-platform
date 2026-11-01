@@ -77,6 +77,8 @@ class CompetitionApp:
                 self.scout_message=('Responses checked; new observations wait in hardware review.' if result['state'] in ('ok','partial') else 'Could not sync responses. Check Google access and mappings.')
             elif action=='sheet-sync-responses':
                 result=self.pit_sync.sync_responses(get('sheet_url'),get('sheet_tab'),int(get('season')),get('event'))
+                if result['state'] in ('ok','partial'):
+                    self.pit_sync.save_response_config(get('sheet_url'),get('sheet_tab'),int(get('season')),get('event'))
                 self.scout_message=('Responses imported. '+str(result['added'])+' new; '+str(result['duplicates'])+' already present; '+str(len(result['invalidRows']))+' need team-number correction.' if result['state'] in ('ok','partial') else 'Could not import responses. Check Google access and event details.')
             elif action=='scout-links-save':
                 self.scout_links.save(get('pit_url'),get('lovat_url'))

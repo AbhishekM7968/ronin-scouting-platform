@@ -163,9 +163,13 @@ def main(argv=None):
     logging.basicConfig(level=logging.INFO,format='%(message)s')
     from waitress import serve
     print('Starting the configured application.')
+    app.public_app.pit_sync.start()
     # Waitress must not rewrite identity, host or IP from forwarding headers.
-    serve(app,host='0.0.0.0' if args.render else '127.0.0.1',port=port,threads=4,clear_untrusted_proxy_headers=False,
-          expose_tracebacks=False,log_socket_errors=False)
+    try:
+        serve(app,host='0.0.0.0' if args.render else '127.0.0.1',port=port,threads=4,clear_untrusted_proxy_headers=False,
+              expose_tracebacks=False,log_socket_errors=False)
+    finally:
+        app.public_app.pit_sync.stop()
     return 0
 
 

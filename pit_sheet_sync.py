@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import threading
+import time
 from urllib.parse import quote, urlsplit
 import requests
 from scout_review import MAPPING_FIELDS, safe_content
@@ -148,6 +149,22 @@ class PitSheetSync:
             if path.is_symlink() or path.stat().st_size>20000:return {}
             data=json.loads(path.read_text());return data if isinstance(data,dict) else {}
         except (OSError,ValueError):return {}
+    def response_config(self):
+        try:
+            path=self.root/'pit_response_sync.json'
+            if path.is_symlink() or path.stat().st_size>20000:return None
+            data=json.loads(path.read_text())
+            sheet_id(data['url'])
+            from hardware_store import identity
+            identity(1,data['season'],data['event'])
+            if not data['event'] or not isinstance(data['tab'],str) or not data['tab'].strip() or len(data['tab'])>100:return None
+            return data
+        except (OSError,ValueError,TypeError,KeyError):return None
+    def save_response_config(self,url,tab,season,event):
+        from hardware_store import identity
+        sheet_id(url);identity(1,season,event)
+        if not event or not isinstance(tab,str) or not tab.strip() or len(tab)>100:raise ValueError('Invalid sync settings.')
+        self._write('pit_response_sync.json',{'url':url,'tab':tab.strip(),'season':season,'event':event})
     def sync(self):
         if not self.lock.acquire(blocking=False):return {'state':'busy'}
         try:
@@ -169,11 +186,17 @@ class PitSheetSync:
     def start(self):
         if self.thread:return
         def loop():
+            next_response_check=0
             while not self.stop_event.is_set():
                 config=self.config()
                 if config and config['enabled']:
                     try:self.sync()
                     except Exception:pass  # A local disk failure must not crash strategy generation.
+                response_config=self.response_config()
+                if response_config and time.monotonic() >= next_response_check:
+                    next_response_check=time.monotonic()+300
+                    try:self.sync_responses(response_config['url'],response_config['tab'],response_config['season'],response_config['event'])
+                    except Exception:pass
                 self.stop_event.wait(60)
         self.thread=threading.Thread(target=loop,daemon=True,name='pit-sheet-readonly');self.thread.start()
     def stop(self):self.stop_event.set()

@@ -12,6 +12,16 @@ from hardware_research import extract_findings,stage_research,source_url
 
 
 class PitConnectionTests(TestCase):
+    def test_response_sync_configuration_persists_and_validates(self):
+        self.sync.save_response_config(self.url,'Responses',2026,'2026cabl')
+        self.assertEqual(self.sync.response_config()['event'],'2026cabl')
+        with self.assertRaises(ValueError):self.sync.save_response_config('https://example.com/x','Responses',2026,'2026cabl')
+
+    def test_summary_preserves_disagreement_and_escapes_text(self):
+        from hardware_web_view import pit_answers
+        reports=[{'event':'2026cabl','answers':{'Drivebase Type':'Swerve'}},
+                 {'event':'2026cabl','answers':{'Drivebase Type':'<other>'}}]
+        self.assertEqual(pit_answers(reports,'Drivebase Type'), [('Swerve','2026cabl'),('<other>','2026cabl')])
     def test_render_secret_link_must_stay_inside_secret_mount(self):
         with TemporaryDirectory() as folder:
             root=Path(folder)/'secrets';root.mkdir()
