@@ -152,19 +152,19 @@ def render_hardware(app, team=None, season=2026, event_key=''):
                 out+='<div><dt>'+e(label)+'</dt><dd>'+e(value)+'</dd></div>'
             out+='</dl></article>'
         out+='</section>'
-        out+='<section class="hardware-match-data"><h2>Lovat match scouting</h2>'
-        try:
-            from lovat_client import LovatAPIError
-            category=app.backend.client_factory().get_team_analysis(int(team))
-            if not isinstance(category,dict):raise LovatAPIError('Unexpected response.')
-            out+='<p>Historical aggregates from the Lovat account’s selected sources; these are not necessarily specific to the pit event.</p><dl>'
-            for key,label in (('autoPoints','Estimated auto points per match'),('teleopPoints','Estimated teleop points per match'),('totalPoints','Estimated total points per match'),('feedingRate','Fuel per second while feeding'),('totalBallsFed','Fuel fed per match'),('defenseEffectiveness','Scout-rated defense effectiveness')):
-                value=category.get(key)
-                out+='<div><dt>'+e(label)+'</dt><dd>'+e(value if type(value) in (int,float) else 'Not available')+'</dd></div>'
-            out+='</dl>'
-        except (LovatAPIError,ValueError,TypeError,AttributeError):
-            out+='<p>Match scouting could not be loaded. Check the Lovat connection and try again.</p>'
-        out+='</section>'
+    out+='<section class="hardware-match-data"><h2>Lovat match scouting</h2>'
+    try:
+        from lovat_client import LovatAPIError
+        category=app.backend.client_factory().get_team_analysis(int(team))
+        if not isinstance(category,dict):raise LovatAPIError('Unexpected response.')
+        out+='<p>Historical aggregates from the Lovat account’s selected sources; these are not necessarily specific to the pit event.</p><dl>'
+        for key,label in (('autoPoints','Estimated auto points per match'),('teleopPoints','Estimated teleop points per match'),('totalPoints','Estimated total points per match'),('feedingRate','Fuel per second while feeding'),('totalBallsFed','Fuel fed per match'),('defenseEffectiveness','Scout-rated defense effectiveness')):
+            value=category.get(key)
+            out+='<div><dt>'+e(label)+'</dt><dd>'+e(value if type(value) in (int,float) else 'Not available')+'</dd></div>'
+        out+='</dl>'
+    except (LovatAPIError,ValueError,TypeError,AttributeError):
+        out+='<p>Match scouting could not be loaded. Check the Lovat connection and try again.</p>'
+    out+='</section>'
     if mechanism.get('value') not in (None,'unknown',''):
         out+='<div class="hardware-mechanism" data-hardware-status="'+e(mechanism.get('status','unknown'))+'">'+e(display_value(mechanism.get('value')))+'<span>'+e(status_label(mechanism.get('status','unknown')))+'</span></div>'
     out+='</div>'

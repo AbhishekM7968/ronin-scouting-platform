@@ -33,7 +33,8 @@ def fixture_platform(root,port=8780):
                            'request':{'model':'gpt-5.6-terra','max_output_tokens':8000},
                            'measurements':{'estimatedInput':{'tokens':12345,'bytes':56000}}}
         def generate(self):raise AssertionError('Paid generation disabled in test harness.')
-    root=Path(root);backend=FixtureBackend(root/'runs',client_factory=lambda: (_ for _ in ()).throw(AssertionError('No Lovat calls')))
+    root=Path(root);offline_client=Mock();offline_client.get_team_analysis.return_value={}
+    backend=FixtureBackend(root/'runs',client_factory=lambda:offline_client)
     catalog=Mock();catalog.title.side_effect=lambda key:'Orange County 2026' if key=='2026caoec' else key
     catalog.events.return_value=[];catalog.error=''
     # Use the normal catalog presentation without refreshing any remote source.

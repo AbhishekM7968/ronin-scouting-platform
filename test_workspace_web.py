@@ -134,6 +134,21 @@ class WorkspaceWebTests(TestCase):
         hub=self.request(self.scout,'view=hub')[1]
         self.assertIn('action="/auth/logout"',hub)
         self.assertNotIn('Member sign-in',hub)
+    def test_public_profile_shows_lovat_without_exposing_full_pit_reports(self):
+        self.client.get_team_analysis.return_value={'autoPoints':7.4,'feedingRate':2.46}
+        _,page=self.request(None,'view=hardware&team=99991&season=2026')
+        self.assertIn('Lovat match scouting',page)
+        self.assertIn('7.4',page);self.assertIn('2.46',page)
+        self.assertIn('Not available',page)
+        self.assertIn('Lead sign-in',page)
+        self.assertNotIn('Pit scouting reports</h2>',page)
+    def test_public_profile_handles_lovat_failure(self):
+        from lovat_client import LovatAPIError
+        self.client.get_team_analysis.side_effect=LovatAPIError('fixture failure')
+        response,page=self.request(None,'view=hardware&team=99991&season=2026')
+        self.assertEqual(response[0],'200 OK')
+        self.assertIn('Match scouting could not be loaded',page)
+        self.assertNotIn('fixture failure',page)
     def test_what_we_know_shows_original_pit_answers_without_verification(self):
         from pit_response_store import PitResponseStore
         PitResponseStore(self.public.hardware).import_rows(
