@@ -11,6 +11,42 @@ def e(value):
     return escape(str(value), quote=True)
 
 
+PIT_HARDWARE_QUESTIONS = {
+    'mechanism': 'What type of shooter do you have?',
+    'aiming': 'What type of shooter do you have?',
+    'drivetrain': 'Drivebase Type',
+    'hopper': 'How many fuels can your hopper hold?',
+    'climb': 'Can you climb?',
+    'notes': 'What is your robot’s primary strength?',
+}
+
+PIT_ADDITIONAL_QUESTIONS = (
+    ('Bump', 'Can you go over the bump?'),
+    ('Trench', 'Can you go under the trench?'),
+    ('Shooting while moving', 'Can you shoot on the move?'),
+    ('Autonomous', 'What can you reliably do in auto?'),
+    ('Autonomous starting positions', 'What starting configurations for auton do you have?'),
+    ('Teleop strategy', 'What is your main teleop scoring strategy?'),
+    ('When the hub is inactive', 'What does your robot do when HUB is INACTIVE'),
+    ('Team-reported shooting accuracy', 'How accurate is your shooter?'),
+    ('Team-reported shooting rate', 'How many fuels can you score per second (bps)'),
+    ('Vision system', 'Are you using Limelight/PhotonVision? How many cameras? What compute module (if applicable)?'),
+    ('Swerve module', 'If swerve, what swerve module?'),
+    ('Climb time', 'If so, how fast can you climb?'),
+    ('Programming language', 'What programming language are you using?'),
+    ('Other robot details', 'Anything interesting features or MAJOR updates about this robot?'),
+)
+
+
+def pit_answers(responses, question):
+    values=[]
+    for report in responses:
+        value=report['answers'].get(question,'').strip()
+        if value and (value,report['event']) not in values:
+            values.append((value,report['event']))
+    return values
+
+
 def status_label(status):
     return {'reported':'Pit report','sourced':'Source-supported'}.get(status,status)
 
@@ -101,6 +137,7 @@ def render_hardware(app, team=None, season=2026, event_key=''):
     out+='<div class="hardware-profile-heading"><div><h2>Team '+e(team)+' <span>'+e(season)+'</span></h2>'
     if event_key: out+='<p>'+e(event_key)+'</p>'
     out+='</div>'
+    responses=[]
     if getattr(app,'can_view_pit',False):
         from pit_response_store import PitResponseStore
         responses=PitResponseStore(app.hardware).for_team(int(team),int(season))
@@ -119,7 +156,7 @@ def render_hardware(app, team=None, season=2026, event_key=''):
             category=app.backend.client_factory().get_team_analysis(int(team))
             if not isinstance(category,dict):raise LovatAPIError('Unexpected response.')
             out+='<p>Historical aggregates from the Lovat account’s selected sources; these are not necessarily specific to the pit event.</p><dl>'
-            for key,label in (('autoPoints','Estimated auto points'),('teleopPoints','Estimated teleop points'),('totalPoints','Estimated total points'),('feedingRate','Feeding rate'),('totalBallsFed','Fuel fed'),('defenseEffectiveness','Subjective defense effectiveness')):
+            for key,label in (('autoPoints','Estimated auto points per match'),('teleopPoints','Estimated teleop points per match'),('totalPoints','Estimated total points per match'),('feedingRate','Fuel per second while feeding'),('totalBallsFed','Fuel fed per match'),('defenseEffectiveness','Scout-rated defense effectiveness')):
                 value=category.get(key)
                 out+='<div><dt>'+e(label)+'</dt><dd>'+e(value if type(value) in (int,float) else 'Not available')+'</dd></div>'
             out+='</dl>'
@@ -151,7 +188,13 @@ def render_hardware(app, team=None, season=2026, event_key=''):
     out+='<div class="hardware-composition"><section class="hardware-observations"><h2>What we know</h2><dl class="hardware-facts">'
     for key,spec in FIELDS.items():
         fact=fields.get(key,{});status=fact.get('status','unknown')
-        out+='<div data-hardware-status="'+e(status)+'"><dt>'+e(spec['label'])+'</dt><dd>'+e(display_value(fact.get('value')))+('' if status=='unknown' else '<span class="hardware-status">'+e('Source-supported' if status=='confirmed' and fact.get('claims') and all(c.get('source','').startswith('Published source: ') for c in fact['claims'] if c.get('status')=='confirmed') else status_label(status))+'</span>')+'</dd>'
+        reports=pit_answers(responses,PIT_HARDWARE_QUESTIONS.get(key,''))
+        out+='<div data-hardware-status="'+e(status)+'"><dt>'+e(spec['label'])+'</dt>'
+        if status!='unknown' or not reports:
+            out+='<dd>'+e(display_value(fact.get('value')))+('' if status=='unknown' else '<span class="hardware-status">'+e('Source-supported' if status=='confirmed' and fact.get('claims') and all(c.get('source','').startswith('Published source: ') for c in fact['claims'] if c.get('status')=='confirmed') else status_label(status))+'</span>')+'</dd>'
+        for value,event in reports:
+            out+='<dd>'+e(value)+' <span class="hardware-status">Pit report · '+e(event)+' · not independently verified</span></dd>'
+        if len({value.casefold() for value,_ in reports})>1:out+='<p class="hardware-conflict">Pit reports differ; check each answer before relying on it.</p>'
         if status=='disputed':
             out+='<p class="hardware-conflict">Conflicting observations. Review the separate reports below; no value is treated as settled.</p>'
         if fact.get('claims'):
@@ -159,6 +202,14 @@ def render_hardware(app, team=None, season=2026, event_key=''):
             for claim in fact['claims']:
                 out+='<li><strong>'+e(display_value(claim.get('value')))+'</strong> · '+e(status_label(claim.get('status','unknown')))+'<br>'+e(claim.get('source',''))+'<br><span>'+e(claim.get('observedAt','Date unknown'))+' · '+e(claim.get('scout') or 'Scout not recorded')+'</span></li>'
             out+='</ul></details>'
+        out+='</div>'
+    for label,question in PIT_ADDITIONAL_QUESTIONS:
+        reports=pit_answers(responses,question)
+        if not reports:continue
+        out+='<div><dt>'+e(label)+'</dt>'
+        for value,event in reports:
+            out+='<dd>'+e(value)+' <span class="hardware-status">Pit report · '+e(event)+' · not independently verified</span></dd>'
+        if len({value.casefold() for value,_ in reports})>1:out+='<p class="hardware-conflict">Pit reports differ; check each answer before relying on it.</p>'
         out+='</div>'
     out+='</dl></section>'
     if can_edit:

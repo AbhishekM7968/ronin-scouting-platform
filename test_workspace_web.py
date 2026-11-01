@@ -134,6 +134,17 @@ class WorkspaceWebTests(TestCase):
         hub=self.request(self.scout,'view=hub')[1]
         self.assertIn('action="/auth/logout"',hub)
         self.assertNotIn('Member sign-in',hub)
+    def test_what_we_know_shows_original_pit_answers_without_verification(self):
+        from pit_response_store import PitResponseStore
+        PitResponseStore(self.public.hardware).import_rows(
+            [['Timestamp','Team Number','Drivebase Type','Can you climb?','What can you reliably do in auto?'],
+             ['one','99991','Swerve','Yes','Collect and score'],['two','99991','Tank','No','']],
+            'fixture',2026,'2026cabl')
+        page=self.request(self.scout,'view=hardware&team=99991&season=2026')[1]
+        section=page.split('<h2>What we know</h2>',1)[1].split('</section>',1)[0]
+        for value in ('Swerve','Tank','Yes','No','Collect and score','Pit reports differ','not independently verified'):
+            self.assertIn(value,section)
+        self.assertNotIn('Pit report',self.request(None,'view=hardware&team=99991&season=2026')[1])
     def test_harmless_csv_preview_survives_redirect_without_invalidating_preflight(self):
         row=self.ready(self.a)
         response,_=self.post(self.a,'review-preview',query='view=review',csv_text='Team,Year,Field,Value,Source,Date\n99991,2026,mechanism,shooter,Synthetic,2026-10-30\n')
