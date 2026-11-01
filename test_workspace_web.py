@@ -98,6 +98,14 @@ class WorkspaceWebTests(TestCase):
             response,_=self.post(self.a,'generate',consent='yes',request=row['request_hash'])
             self.assertEqual(response[0],'403 Forbidden');provider.assert_not_called()
         self.assertEqual(self.row(self.a)['status'],'prepared')
+    def test_staging_disable_blocks_authorized_admin_generation(self):
+        row=self.ready(self.a)
+        self.store.put_user('fixture','alice','admin',True)
+        self.router.paid_disabled=True
+        with patch('competition_web_backend.generate_combined_strategy') as provider:
+            response,_=self.post(self.a,'generate',consent='yes',request=row['request_hash'])
+            self.assertEqual(response[0],'403 Forbidden');provider.assert_not_called()
+        self.assertEqual(self.row(self.a)['status'],'prepared')
     def test_admin_actions_cannot_be_invoked_by_lead_on_public_page(self):
         self.request(self.a)
         for action in ('member-update','scout-links-save','sheet-save'):

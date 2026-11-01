@@ -33,6 +33,10 @@ class ProductionTests(TestCase):
         with patch.dict('os.environ',{},clear=True):
             with self.assertRaises(StartupError):create_app(data_root=self.root/'data')
             with self.assertRaises(StartupError):create_app(data_root=self.root/'data',config=self.config,trusted_proxies=('127.0.0.1',))
+    def test_disabled_paid_mode_does_not_require_openai_key(self):
+        with patch.dict('os.environ',{'LOVAT_TOKEN':'offline-fixture','RONIN_DISABLE_PAID_AI':'true'},clear=True):
+            app=create_app(data_root=self.root/'data',config=self.config,trusted_proxies=('127.0.0.1',))
+        self.assertTrue(app.router.paid_disabled)
     def test_proxy_addresses_are_exact_ips_not_wildcards_networks_or_hostnames(self):
         self.assertEqual(proxy_addresses('127.0.0.1,::1'),('127.0.0.1','::1'))
         for value in ('','*','127.0.0.0/8','localhost','127.0.0.1,evil'):

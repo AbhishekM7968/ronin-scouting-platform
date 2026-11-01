@@ -60,6 +60,7 @@ Set secrets in Render's environment settings, never in Git or browser code:
 | `RONIN_DATA_DIR` | `/var/data/ronin` on the persistent disk. |
 | `LOVAT_TOKEN` | Server-only Lovat credential. |
 | `OPENAI_API_KEY` | Server-only OpenAI credential. |
+| `RONIN_DISABLE_PAID_AI` | Set to `true` for staging without an OpenAI key; server rejects generation. |
 | `OPENAI_MODEL` | Approved model configured for the project. |
 | `RONIN_ENCODING` | Optional tokenizer encoding; defaults to `o200k_base`. |
 

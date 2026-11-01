@@ -110,7 +110,8 @@ def create_app(*,root=None,data_root=None,config=None,trusted_proxies=None,logge
     try:config=config or OIDCConfig.from_env()
     except (ValueError,TypeError):raise StartupError('Production identity configuration is invalid.') from None
     if config is None:raise StartupError('Production identity is not configured.')
-    if not all(configured_secret(name) for name in ('LOVAT_TOKEN','OPENAI_API_KEY')):
+    paid_disabled=os.getenv('RONIN_DISABLE_PAID_AI','').strip().lower()=='true'
+    if not configured_secret('LOVAT_TOKEN') or (not paid_disabled and not configured_secret('OPENAI_API_KEY')):
         raise StartupError('Required server API credentials are not configured.')
     data_root=Path(data_root or os.getenv('RONIN_DATA_DIR',''))
     if not data_root.is_absolute() or data_root.is_symlink():raise StartupError('Use a dedicated absolute persistent data directory.')
@@ -131,6 +132,7 @@ def create_app(*,root=None,data_root=None,config=None,trusted_proxies=None,logge
                        scout_links_path=data_root/'scout_links.json')
     app.host=config.host;app.origin=config.public_origin
     router=WorkspaceRouter(app,store,mode='production',origin=config.public_origin)
+    router.paid_disabled=paid_disabled
     authenticated=TeamAuth(router,store,config)
     web=PWA(authenticated,host=config.host)
     boundary=OperationalBoundary(web,config.public_origin,proxies,
