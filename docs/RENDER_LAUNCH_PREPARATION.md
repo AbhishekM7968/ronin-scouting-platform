@@ -64,6 +64,7 @@ Set secrets in Render's environment settings, never in Git or browser code:
 | `LOVAT_TOKEN` | Server-only Lovat credential. |
 | `OPENAI_API_KEY` | Server-only OpenAI credential. |
 | `RONIN_DISABLE_PAID_AI` | Set to `true` for staging without an OpenAI key; server rejects generation. |
+| `RONIN_PAID_GOOGLE_SUBJECT` | Numeric Google subject of the single approved paid strategy administrator. Missing or invalid values deny paid generation. Obtain and verify it privately using the existing subject-discovery process; do not use an email address. |
 | `OPENAI_MODEL` | Approved model configured for the project. |
 | `RONIN_ENCODING` | Optional tokenizer encoding; defaults to `o200k_base`. |
 

@@ -4,6 +4,7 @@ from hmac import compare_digest
 from http.cookies import SimpleCookie
 from html import escape
 import io
+import os
 from pathlib import Path
 import secrets
 from threading import RLock
@@ -24,6 +25,14 @@ class WorkspaceRouter:
         self.csrf=public_app.csrf;self.lead_access=False;self.access_role='scout'
         self.locks={};self.map_lock=RLock()
         self.paid_disabled=False
+        self.paid_google_subject=os.getenv('RONIN_PAID_GOOGLE_SUBJECT','').strip() if mode=='production' else None
+    def may_generate(self,user):
+        if not user or user['role']!='admin' or not user['can_generate'] or self.paid_disabled:
+            return False
+        if self.mode!='production':return True
+        return (bool(self.paid_google_subject) and self.paid_google_subject.isascii()
+                and self.paid_google_subject.isdigit() and user['issuer']=='https://accounts.google.com'
+                and compare_digest(user['subject'],self.paid_google_subject))
     def error(self,start,status,message):
         start(status,[('Content-Type','text/html; charset=utf-8'),('Cache-Control','no-store'),('X-Content-Type-Options','nosniff')])
         return [('<main><h1>'+escape(message)+'</h1><a href="/?view=hub">Back to Scout Hub</a></main>').encode()]
@@ -60,8 +69,8 @@ class WorkspaceRouter:
             action=values.get('action',[''])[0]
             if role not in ('lead','admin') and action!='hardware-media-load':return self.error(start,'403 Forbidden','Lead access required.')
             if action in ADMIN_ACTIONS and role!='admin':return self.error(start,'403 Forbidden','Administrator access required.')
-            if action=='generate' and (role!='admin' or not user['can_generate']):return self.error(start,'403 Forbidden','Paid generation requires an authorized administrator.')
             if action=='generate' and self.paid_disabled:return self.error(start,'403 Forbidden','Paid generation is disabled for staging.')
+            if action=='generate' and not self.may_generate(user):return self.error(start,'403 Forbidden','Paid generation requires an authorized administrator.')
         else:action=''
         if view in ADMIN_VIEWS and role!='admin':return self.error(start,'403 Forbidden','Administrator access required.')
         if (view not in PUBLIC_VIEWS or 'run' in query or 'workspace' in query) and role not in ('lead','admin'):
@@ -99,7 +108,7 @@ class WorkspaceRouter:
                                encoding=self.public_app.backend.encoding,client_factory=self.public_app.backend.client_factory)
         app=CompetitionApp(backend,recent_path=owner_output/'recent.json',catalog=self.public_app.catalog,
                            hardware_path=self.public_app.hardware.path,scout_links_path=self.public_app.scout_links.path)
-        app.host=self.host;app.origin=self.origin;app.csrf=csrf;app.lead_access=True;app.access_role=user['role'];app.can_generate=user['role']=='admin' and user['can_generate'] and not self.paid_disabled
+        app.host=self.host;app.origin=self.origin;app.csrf=csrf;app.lead_access=True;app.access_role=user['role'];app.can_generate=self.may_generate(user)
         app.paid_disabled=self.paid_disabled
         app.can_view_pit=True
         app.platform_store=self.store;app.current_user=user;app.auth_mode=self.mode

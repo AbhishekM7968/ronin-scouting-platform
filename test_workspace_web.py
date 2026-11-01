@@ -98,6 +98,21 @@ class WorkspaceWebTests(TestCase):
             response,_=self.post(self.a,'generate',consent='yes',request=row['request_hash'])
             self.assertEqual(response[0],'403 Forbidden');provider.assert_not_called()
         self.assertEqual(self.row(self.a)['status'],'prepared')
+    def test_paid_generation_requires_configured_google_administrator(self):
+        allowed=self.store.put_user('https://accounts.google.com','123456789','admin',True)
+        other=self.store.put_user('https://accounts.google.com','987654321','admin',True)
+        self.router.paid_google_subject='123456789'
+        self.assertTrue(self.router.may_generate(allowed))
+        self.assertFalse(self.router.may_generate(other))
+        self.assertFalse(self.router.may_generate(self.a))
+        row=self.ready(other)
+        with patch('competition_web_backend.generate_combined_strategy') as provider:
+            response,_=self.post(other,'generate',consent='yes',request=row['request_hash'])
+            self.assertEqual(response[0],'403 Forbidden');provider.assert_not_called()
+        self.router.paid_google_subject=''
+        self.assertFalse(self.router.may_generate(allowed))
+        self.router.paid_google_subject='not-a-subject'
+        self.assertFalse(self.router.may_generate(allowed))
     def test_staging_disable_blocks_authorized_admin_generation(self):
         row=self.ready(self.a)
         self.store.put_user('fixture','alice','admin',True)
