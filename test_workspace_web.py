@@ -119,7 +119,7 @@ class WorkspaceWebTests(TestCase):
         self.assertEqual(response[0],'200 OK');self.assertNotIn('value="hardware-save"',page)
         response,_=self.request(None,'view=strategy',{'action':'generate','consent':'yes','csrf':self.router.csrf})
         self.assertEqual(response[0],'403 Forbidden')
-    def test_pit_and_lovat_profile_are_shown_only_to_signed_in_members(self):
+    def test_profile_hides_raw_pit_reports_for_signed_in_members(self):
         from pit_response_store import PitResponseStore
         PitResponseStore(self.public.hardware).import_rows(
             [['Timestamp','Team Number','Climb'],['10/31/2026 10:00','99991','fixture-private-climb-value']],
@@ -128,8 +128,9 @@ class WorkspaceWebTests(TestCase):
         query='view=hardware&team=99991&season=2026'
         self.assertNotIn('fixture-private-climb-value',self.request(None,query)[1])
         page=self.request(self.scout,query)[1]
-        self.assertIn('fixture-private-climb-value',page);self.assertIn('2026cabl',page)
-        self.assertIn('12.5',page);self.assertIn('not been independently verified',page)
+        self.assertNotIn('fixture-private-climb-value',page)
+        self.assertNotIn('Pit scouting reports</h2>',page)
+        self.assertIn('12.5',page)
         self.assertNotIn('Authorization',page)
         hub=self.request(self.scout,'view=hub')[1]
         self.assertIn('action="/auth/logout"',hub)

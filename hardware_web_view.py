@@ -137,21 +137,14 @@ def render_hardware(app, team=None, season=2026, event_key=''):
     out+='<div class="hardware-profile-heading"><div><h2>Team '+e(team)+' <span>'+e(season)+'</span></h2>'
     if event_key: out+='<p>'+e(event_key)+'</p>'
     out+='</div>'
+    if mechanism.get('value') not in (None,'unknown',''):
+        out+='<div class="hardware-mechanism" data-hardware-status="'+e(mechanism.get('status','unknown'))+'">'+e(display_value(mechanism.get('value')))+'<span>'+e(status_label(mechanism.get('status','unknown')))+'</span></div>'
+    out+='</div>'
     # The public profile shows only the explicitly selected robot answers below;
     # complete source submissions stay available only to signed-in members.
     from pit_response_store import PitResponseStore
     responses=(PitResponseStore(app.hardware).for_team(int(team),int(season))
                if app.hardware.path.exists() else [])
-    if getattr(app,'can_view_pit',False):
-        out+='<section class="pit-reports"><h2>Pit scouting reports</h2>'
-        if not responses:out+='<p>No pit reports have been imported for this team and year.</p>'
-        for response in responses:
-            out+='<article><h3>Team-reported pit scouting · '+e(response['event'])+'</h3><p>Submitted '+e(response['submitted'] or 'date not provided')+' · Answers have not been independently verified.</p><dl>'
-            for label,value in response['answers'].items():
-                if label in ('Timestamp','Team Number') or not value.strip():continue
-                out+='<div><dt>'+e(label)+'</dt><dd>'+e(value)+'</dd></div>'
-            out+='</dl></article>'
-        out+='</section>'
     out+='<section class="hardware-match-data"><h2>Lovat match scouting</h2>'
     try:
         from lovat_client import LovatAPIError
@@ -165,9 +158,6 @@ def render_hardware(app, team=None, season=2026, event_key=''):
     except (LovatAPIError,ValueError,TypeError,AttributeError):
         out+='<p>Match scouting could not be loaded. Check the Lovat connection and try again.</p>'
     out+='</section>'
-    if mechanism.get('value') not in (None,'unknown',''):
-        out+='<div class="hardware-mechanism" data-hardware-status="'+e(mechanism.get('status','unknown'))+'">'+e(display_value(mechanism.get('value')))+'<span>'+e(status_label(mechanism.get('status','unknown')))+'</span></div>'
-    out+='</div>'
     from pit_connections_view import profile_pending,research_controls
     if can_edit:out+=profile_pending(app,team,season)
     out+=render_robot_media(app,team,season)
