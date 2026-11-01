@@ -15,7 +15,9 @@ def app_navigation(active,role=None):
     # Member entry stays focused on scouting. This is presentation, not authentication.
     destinations = (('hub', 'Scout Hub'), ('hardware', 'Robot Profiles'), ('lead', 'Lead Tools')) if active in ('hub', 'hardware') else DESTINATIONS
     if role=='scout':
-        destinations=(('hub','Scout Hub'),('hardware','Robot Profiles'),('lead','Lead sign-in'))
+        destinations=(('hub','Scout Hub'),('hardware','Robot Profiles'),('lead','Member sign-in'))
+    elif role=='scout-member':
+        destinations=(('hub','Scout Hub'),('hardware','Robot Profiles'))
     elif role in ('lead','admin') and active not in ('hub', 'hardware'):
         destinations=DESTINATIONS + ((('admin','Administration'),) if role=='admin' else ())
     for view, label in destinations:

@@ -131,6 +131,9 @@ class WorkspaceWebTests(TestCase):
         self.assertIn('fixture-private-climb-value',page);self.assertIn('2026cabl',page)
         self.assertIn('12.5',page);self.assertIn('not been independently verified',page)
         self.assertNotIn('Authorization',page)
+        hub=self.request(self.scout,'view=hub')[1]
+        self.assertIn('action="/auth/logout"',hub)
+        self.assertNotIn('Member sign-in',hub)
     def test_harmless_csv_preview_survives_redirect_without_invalidating_preflight(self):
         row=self.ready(self.a)
         response,_=self.post(self.a,'review-preview',query='view=review',csv_text='Team,Year,Field,Value,Source,Date\n99991,2026,mechanism,shooter,Synthetic,2026-10-30\n')

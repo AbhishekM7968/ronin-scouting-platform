@@ -68,11 +68,15 @@ class WorkspaceRouter:
             start('303 See Other',[('Location','/auth/login' if self.mode=='production' else '/?view=lead-login'),('Cache-Control','no-store')]);return [b'']
         if role not in ('lead','admin'):
             with self.map_lock:
-                self.public_app.lead_access=False;self.public_app.access_role='scout';self.public_app.csrf=csrf or self.csrf
+                self.public_app.lead_access=False;self.public_app.access_role='scout-member' if user else 'scout';self.public_app.csrf=csrf or self.csrf
                 self.public_app.can_view_pit=bool(user)
                 env['wsgi.input']=io.BytesIO(body)
                 captured=[];out=b''.join(self.public_app(env,lambda s,h:captured.append((s,h))))
-                if self.mode=='production':out=out.replace(b'/?view=lead',b'/auth/login')
+                if self.mode=='production':
+                    out=out.replace(b'/?view=lead',b'/auth/login')
+                    if user:
+                        logout=('<form class="session-signout" method="post" action="/auth/logout"><input type="hidden" name="csrf" value="'+escape(csrf,quote=True)+'"><button type="submit" class="secondary">Sign out</button></form>').encode()
+                        out=out.replace(b'</nav>',logout+b'</nav>',1)
                 start(*captured[0]);return [out]
         cookie_name='ronin_work_'+user['id'][:12]
         try:
