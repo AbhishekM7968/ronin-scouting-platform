@@ -18,6 +18,17 @@ from hardware_store import FIELDS
 SCOPE='https://www.googleapis.com/auth/spreadsheets.readonly'
 
 
+def safe_credential_path(path, secret_root=Path('/etc/secrets')):
+    """Allow Render's secret mount links only when they stay inside that mount."""
+    if not path.is_symlink():
+        return True
+    try:
+        root = secret_root.resolve(strict=True)
+        return path.parent.resolve(strict=True) == root and path.resolve(strict=True).is_relative_to(root)
+    except (OSError, RuntimeError):
+        return False
+
+
 def sheet_id(url):
     p=urlsplit(url)
     if p.scheme!='https' or p.hostname!='docs.google.com' or p.username or p.password or p.port:
@@ -36,7 +47,7 @@ def read_sheet(identifier, tab):
     try:
         from google.oauth2.credentials import Credentials
         from google.auth.transport.requests import Request
-        if credentials_path.is_symlink() or credentials_path.stat().st_size>20000:raise ValueError()
+        if not safe_credential_path(credentials_path) or credentials_path.stat().st_size>20000:raise ValueError()
         info=json.loads(credentials_path.read_text())
         if info.get('token_uri')!='https://oauth2.googleapis.com/token' or set(info.get('scopes',[]))!={SCOPE}:raise ValueError()
         credentials=Credentials.from_authorized_user_info(info,scopes=[SCOPE])

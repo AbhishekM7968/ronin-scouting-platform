@@ -7,11 +7,22 @@ from unittest import TestCase
 from unittest.mock import patch
 from hardware_store import HardwareStore
 from scout_review import ReviewQueue
-from pit_sheet_sync import PitSheetSync,values_csv,sheet_id,read_sheet
+from pit_sheet_sync import PitSheetSync,values_csv,sheet_id,read_sheet,safe_credential_path
 from hardware_research import extract_findings,stage_research,source_url
 
 
 class PitConnectionTests(TestCase):
+    def test_render_secret_link_must_stay_inside_secret_mount(self):
+        with TemporaryDirectory() as folder:
+            root=Path(folder)/'secrets';root.mkdir()
+            version=root/'version';version.mkdir()
+            target=version/'token';target.write_text('test')
+            link=root/'token';link.symlink_to(target)
+            self.assertTrue(safe_credential_path(link,root))
+            link.unlink(); outside=Path(folder)/'outside';outside.write_text('test');link.symlink_to(outside)
+            self.assertFalse(safe_credential_path(link,root))
+            other=Path(folder)/'other';other.symlink_to(target)
+            self.assertFalse(safe_credential_path(other,root))
     def setUp(self):
         self.tmp=TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)
         self.hardware=HardwareStore(self.root/'profiles.sqlite3');self.queue=ReviewQueue(self.hardware)
