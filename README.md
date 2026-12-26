@@ -2,6 +2,10 @@
 
 A Python web application for FIRST Robotics Competition scouting and match preparation, developed for Team 7447. It brings pit scouting, robot profiles, match data, and strategy review into one place.
 
+**Stack:** Python · SQLite · server-rendered HTML/CSS/JavaScript · Google Sheets and Lovat integrations
+
+[Features](#what-it-does) · [Screenshots](#screenshots) · [Run locally](#run-locally) · [Project structure](#how-the-project-is-organized)
+
 ![Strategy overview showing a six-robot matchup](docs/images/strategy-overview.jpg)
 
 *The results screen shown here uses synthetic test data. Team numbers are included in the test fixture; the displayed strategy is not a real match recommendation.*
@@ -33,7 +37,7 @@ These screenshots show the application running locally without external services
 
 ## Run locally
 
-Use Python 3.10 or newer and a virtual environment:
+The following setup was verified with Python 3.13 in a fresh virtual environment:
 
 ```sh
 python3 -m venv .venv
@@ -43,7 +47,7 @@ python set_lead_password.py
 python competition_web.py --port 8773 --no-event-refresh --no-sheet-sync
 ```
 
-Open <http://127.0.0.1:8773/> on the same computer. The last two flags avoid startup event refresh and background Sheet polling. Live Lovat data requires a working Lovat token. Optional AI generation requires a separate OpenAI API key and explicit approval. Copy `.env.example` to `.env` when configuring integrations, and never commit real credentials.
+Open <http://127.0.0.1:8773/> on the same computer. The last two flags avoid startup event refresh and background Sheet polling. A fresh installation opens without scouting data or external integrations configured; the screenshots above show sample data. Live Lovat data requires a working Lovat token. Optional AI generation requires a separate OpenAI API key and explicit approval. Copy `.env.example` to `.env` when configuring integrations, and never commit real credentials.
 
 ## Test
 
