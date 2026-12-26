@@ -2,6 +2,10 @@
 
 A Python web application for FIRST Robotics Competition scouting and match preparation, developed for Team 7447. It brings pit scouting, robot profiles, match data, and strategy review into one place.
 
+![Strategy overview showing a six-robot matchup](docs/images/strategy-overview.jpg)
+
+*The results screen shown here uses synthetic test data. Team numbers are included in the test fixture; the displayed strategy is not a real match recommendation.*
+
 ## What it does
 
 - **Scout Hub** links scouts to pit and match scouting tools.
@@ -13,7 +17,11 @@ The application uses Python, a server-rendered web interface, and SQLite for loc
 
 ## Screenshots
 
-These screenshots show the application running locally without external services. The robot profile uses fictional team and scouting data; no actual responses are shown.
+These screenshots show the application running locally without external services. Scouting values and strategy text are synthetic; no actual responses are shown.
+
+**Strategy analysis** separates historical comparisons from individual event observations.
+
+![Strategy analysis showing a six-team comparison](docs/images/strategy-analysis.jpg)
 
 **Scout Hub** gives scouts a starting point for pit and match scouting.
 
@@ -44,6 +52,17 @@ python -m unittest discover -q
 ```
 
 The suite uses fixtures and mocks for external services. Some tests open local loopback sockets; they do not require paid AI calls. Passing offline tests does not establish that external credentials, live services, or mobile devices work.
+
+## How the project is organized
+
+| Area | Starting points |
+| --- | --- |
+| Web interface and routing | `competition_web.py`, `competition_web_view.py`, `production_web.py` |
+| Scouting and robot profiles | `scout_hub_view.py`, `hardware_store.py`, `pit_sheet_sync.py` |
+| Strategy and evidence | `competition_web_backend.py`, `combined_evidence_verifier.py`, `competition_results_view.py` |
+| Tests | `test_*.py` alongside the modules they exercise |
+
+The strategy workflow keeps source evidence and its verification separate from the generated match plan. A reviewer can inspect the underlying data and resolve uncertainties before using the output.
 
 ## Data and deployment
 
