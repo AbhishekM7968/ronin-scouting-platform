@@ -1,4 +1,4 @@
-"""Shared navigation between existing local workspaces; no role authorization."""
+"""Render workspace navigation; authorization is enforced by the route handlers."""
 from html import escape
 
 DESTINATIONS = (
@@ -9,20 +9,30 @@ DESTINATIONS = (
     ('lead', 'Lead Tools'),
 )
 
+SCOUT_DESTINATIONS = (
+    ('hub', 'Scout Hub'),
+    ('hardware', 'Robot Profiles'),
+    ('lead', 'Lead sign-in'),
+)
 
-def app_navigation(active,role=None):
+
+def app_navigation(active, role=None):
+    """Build navigation for the current workspace and presentation role."""
+    if role == 'scout':
+        destinations = SCOUT_DESTINATIONS
+    elif role == 'scout-member':
+        destinations = SCOUT_DESTINATIONS[:2]
+    elif active in ('hub', 'hardware'):
+        destinations = (DESTINATIONS[0], DESTINATIONS[2], DESTINATIONS[4])
+    elif role == 'admin':
+        destinations = DESTINATIONS + (('admin', 'Administration'),)
+    else:
+        destinations = DESTINATIONS
+
     links = []
-    # Member entry stays focused on scouting. This is presentation, not authentication.
-    destinations = (('hub', 'Scout Hub'), ('hardware', 'Robot Profiles'), ('lead', 'Lead Tools')) if active in ('hub', 'hardware') else DESTINATIONS
-    if role=='scout':
-        destinations=(('hub','Scout Hub'),('hardware','Robot Profiles'),('lead','Lead sign-in'))
-    elif role=='scout-member':
-        destinations=(('hub','Scout Hub'),('hardware','Robot Profiles'))
-    elif role in ('lead','admin') and active not in ('hub', 'hardware'):
-        destinations=DESTINATIONS + ((('admin','Administration'),) if role=='admin' else ())
     for view, label in destinations:
         current = ' aria-current="page"' if view == active else ''
-        links.append('<a href="/?view=' + escape(view) + '"' + current + '>' + label + '</a>')
+        links.append(f'<a href="/?view={escape(view)}"{current}>{label}</a>')
     return '<nav class="app-navigation" aria-label="Main navigation">' + ''.join(links) + '</nav>'
 
 

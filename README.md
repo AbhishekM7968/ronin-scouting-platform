@@ -11,6 +11,18 @@ A Python web application for FIRST Robotics Competition scouting and match prepa
 
 The application uses Python, a server-rendered web interface, and SQLite for local persistence. Lovat, Google Sheets, Google Sign-In, and OpenAI are optional integrations that require separate configuration and access. Data availability depends on the connected accounts.
 
+## Screenshots
+
+These screenshots show the application running locally without external services. The robot profile uses fictional team and scouting data; no actual responses are shown.
+
+**Scout Hub** gives scouts a starting point for pit and match scouting.
+
+![Scout Hub with pit and match scouting cards](docs/images/scout-hub.jpg)
+
+**Robot Profiles** organize observations and their sources for a selected team.
+
+![Example robot profile showing fictional hardware observations](docs/images/robot-profile.jpg)
+
 ## Run locally
 
 Use Python 3.10 or newer and a virtual environment:
