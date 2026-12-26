@@ -6,13 +6,19 @@ from current_event_strategy import canonical_json, metric_comparisons, source_ha
 from data_safety import ensure_no_credentials
 
 VIEW_VERSION = "6D.currentEvent.1"
-COMPARISON_RULES = {"mode": "sparseDisagreements", "rulesVersion": "6C.1",
-                    "reconstructionOwner": "Python"}
+COMPARISON_RULES = {
+    "mode": "sparseDisagreements",
+    "rulesVersion": "6C.1",
+    "reconstructionOwner": "Python",
+}
 
 
 def reconstruct_comparisons(view, match):
     """Never trust supplied derived numbers without checking the retained inputs."""
-    if view.get("schemaVersion") != VIEW_VERSION or view.get("comparisonRepresentation") != COMPARISON_RULES:
+    if (
+        view.get("schemaVersion") != VIEW_VERSION
+        or view.get("comparisonRepresentation") != COMPARISON_RULES
+    ):
         raise ValueError("Unsupported current-event view or comparison rules.")
     full = metric_comparisons(match["observations"])
     expected = {k: v for k, v in full.items() if v["status"] == "disagreement"}
@@ -23,7 +29,10 @@ def reconstruct_comparisons(view, match):
 
 def build_current_event_llm_payload(phase6c):
     """Copy all observations; omit only audit metadata and reconstructible comparisons."""
-    if phase6c.get("schemaVersion") != "6C.1" or phase6c.get("compaction", {}).get("rulesVersion") != 1:
+    if (
+        phase6c.get("schemaVersion") != "6C.1"
+        or phase6c.get("compaction", {}).get("rulesVersion") != 1
+    ):
         raise ValueError("Expected a supported Phase 6C.1 snapshot.")
     ensure_no_credentials(phase6c)
     view = deepcopy(phase6c)
@@ -35,21 +44,36 @@ def build_current_event_llm_payload(phase6c):
         full = metric_comparisons(match["observations"])
         supplied = match.get("derived", {}).get("metricComparisons")
         # Phase 6C retains malformed matches as placeholders without comparisons.
-        if supplied is None and match.get("matchIdentity") is None and not match["observations"]:
+        if (
+            supplied is None
+            and match.get("matchIdentity") is None
+            and not match["observations"]
+        ):
             full = {}
         elif supplied != full:
             raise ValueError("Phase 6C comparisons do not match retained observations.")
         match.setdefault("derived", {})["metricComparisons"] = {
-            k: v for k, v in full.items() if v["status"] == "disagreement"}
-    canonical_json(view)  # Reject non-JSON/non-finite values before returning a package.
+            k: v for k, v in full.items() if v["status"] == "disagreement"
+        }
+    canonical_json(
+        view
+    )  # Reject non-JSON/non-finite values before returning a package.
     return view
 
 
 def current_event_manifest(phase6c, view):
     """Sidecar only: hashes bind the view to an unchanged, separately retained snapshot."""
-    return {"phase6cSha256": source_hash(phase6c), "requestViewSha256": source_hash(view),
-            "rawAuditSha256": phase6c.get("audit", {}).get("sourceSha256"),
-            "sourceVersion": "6C.1", "viewVersion": VIEW_VERSION,
-            "auditOnly": ["audit", "compaction"],
-            "omittedComparisonStatuses": ["agreementAmongAvailable", "singleObservation", "noComparableValues"],
-            "sourceIndexMapping": "matches and observations retain their original array order and sourceIndex"}
+    return {
+        "phase6cSha256": source_hash(phase6c),
+        "requestViewSha256": source_hash(view),
+        "rawAuditSha256": phase6c.get("audit", {}).get("sourceSha256"),
+        "sourceVersion": "6C.1",
+        "viewVersion": VIEW_VERSION,
+        "auditOnly": ["audit", "compaction"],
+        "omittedComparisonStatuses": [
+            "agreementAmongAvailable",
+            "singleObservation",
+            "noComparableValues",
+        ],
+        "sourceIndexMapping": "matches and observations retain their original array order and sourceIndex",
+    }

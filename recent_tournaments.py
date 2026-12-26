@@ -1,4 +1,5 @@
 """Small local recent-event list; stores tournament identifiers only."""
+
 import json
 from pathlib import Path
 from current_event_client import path_identifier

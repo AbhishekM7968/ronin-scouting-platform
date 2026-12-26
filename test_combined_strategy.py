@@ -16,32 +16,52 @@ from test_combined_evidence_verifier import report_ref, derived_ref
 
 def combined_fixture():
     draft = fixture_strategy()
+
     def visit(value):
         if isinstance(value, dict):
             for key, item in value.items():
                 if key == "evidence":
-                    for ref in item: ref["source"] = "historical"
-                else: visit(item)
+                    for ref in item:
+                        ref["source"] = "historical"
+                else:
+                    visit(item)
         elif isinstance(value, list):
-            for item in value: visit(item)
+            for item in value:
+                visit(item)
+
     visit(draft)
-    draft["matchSummary"]["evidence"] += [report_ref(), derived_ref("min"), derived_ref("max")]
+    draft["matchSummary"]["evidence"] += [
+        report_ref(),
+        derived_ref("min"),
+        derived_ref("max"),
+    ]
     return draft
 
 
 class CombinedSchemaTests(unittest.TestCase):
     def test_three_variants_in_same_response(self):
         result = CombinedMatchStrategy.model_validate(combined_fixture())
-        self.assertEqual({r.source for r in result.matchSummary.evidence},
-                         {"historical", "currentEventReport", "currentEventMatchDerived"})
+        self.assertEqual(
+            {r.source for r in result.matchSummary.evidence},
+            {"historical", "currentEventReport", "currentEventMatchDerived"},
+        )
 
     def test_strict_scope_and_extra_fields(self):
-        refs = [dict(report_ref(), reportUuid=None), dict(derived_ref(), reportUuid="forbidden"),
-                dict(report_ref(), extra="forbidden"),
-                {"source": "historical", "teamNumber": 7447, "metricPath": "performance.x",
-                 "whyRelevant": "Test", "tournamentKey": "forbidden"}]
+        refs = [
+            dict(report_ref(), reportUuid=None),
+            dict(derived_ref(), reportUuid="forbidden"),
+            dict(report_ref(), extra="forbidden"),
+            {
+                "source": "historical",
+                "teamNumber": 7447,
+                "metricPath": "performance.x",
+                "whyRelevant": "Test",
+                "tournamentKey": "forbidden",
+            },
+        ]
         for ref in refs:
-            draft = combined_fixture(); draft["matchSummary"]["evidence"] = [ref]
+            draft = combined_fixture()
+            draft["matchSummary"]["evidence"] = [ref]
             with self.subTest(ref=ref), self.assertRaises(ValidationError):
                 CombinedMatchStrategy.model_validate(draft)
 
@@ -50,8 +70,12 @@ class CombinedSchemaTests(unittest.TestCase):
         self.assertTrue(fmt["strict"])
         defs = fmt["schema"]["$defs"]
         self.assertIn("reportUuid", defs["CurrentEventReportEvidence"]["required"])
-        self.assertNotIn("reportUuid", defs["CurrentEventMatchDerivedEvidence"]["properties"])
-        self.assertFalse(defs["CurrentEventMatchDerivedEvidence"]["additionalProperties"])
+        self.assertNotIn(
+            "reportUuid", defs["CurrentEventMatchDerivedEvidence"]["properties"]
+        )
+        self.assertFalse(
+            defs["CurrentEventMatchDerivedEvidence"]["additionalProperties"]
+        )
         union = defs["CombinedMatchSummary"]["properties"]["evidence"]["items"]
         self.assertEqual(len(union["anyOf"]), 4)
         self.assertNotIn("oneOf", union)
@@ -59,14 +83,27 @@ class CombinedSchemaTests(unittest.TestCase):
 
     def test_old_phase5_schema_remains_usable(self):
         from strategy_schema import MatchStrategy
+
         MatchStrategy.model_validate(fixture_strategy())
-        with self.assertRaises(ValidationError): MatchStrategy.model_validate(combined_fixture())
+        with self.assertRaises(ValidationError):
+            MatchStrategy.model_validate(combined_fixture())
 
     def test_prompt_roles_overlap_units_and_limits(self):
-        for phrase in ("NOT statistically independent", "NOT multiple performances", "not ground truth",
-                       "Never invent numerical weighting", "preferred scout", "eventMismatch",
-                       "defenseEffectiveness", "currentEventMatchDerived", "reportUuid is forbidden",
-                       "JSON Pointer", "permanent unreliability", "no evidence", "scalar leaf"):
+        for phrase in (
+            "NOT statistically independent",
+            "NOT multiple performances",
+            "not ground truth",
+            "Never invent numerical weighting",
+            "preferred scout",
+            "eventMismatch",
+            "defenseEffectiveness",
+            "currentEventMatchDerived",
+            "reportUuid is forbidden",
+            "JSON Pointer",
+            "permanent unreliability",
+            "no evidence",
+            "scalar leaf",
+        ):
             self.assertIn(phrase, COMBINED_INSTRUCTIONS)
         self.assertNotIn("60/40", COMBINED_INSTRUCTIONS)
 
@@ -92,13 +129,18 @@ class CombinedReportTests(unittest.TestCase):
 
     def test_current_values_not_labeled_historical_units(self):
         annotated, _ = verify_strategy_evidence(self.draft, self.payload)
-        refs = [r for r in annotated["matchSummary"]["evidence"] if r["source"] != "historical"]
+        refs = [
+            r
+            for r in annotated["matchSummary"]["evidence"]
+            if r["source"] != "historical"
+        ]
         text = "\n".join(evidence_lines(refs, self.payload))
         self.assertNotIn("points/match", text)
         self.assertNotIn("%", text)
 
     def test_endgame_failure_preserves_early_plan(self):
-        bad = report_ref(); bad["reportUuid"] = "wrong"
+        bad = report_ref()
+        bad["reportUuid"] = "wrong"
         self.draft["endgamePlan"]["evidence"] = [bad]
         text = self.render()
         self.assertIn("FINAL PHASE: Withheld", text)

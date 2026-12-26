@@ -28,9 +28,10 @@ PERFORMANCE_FIELDS = {
         "driverAbility": "driverAbility",
         "defenseEffectiveness": "defenseEffectiveness",
     },
-    "climbTiming": {name: name for name in (
-        "l1StartTime", "l2StartTime", "l3StartTime", "autoClimbStartTime"
-    )},
+    "climbTiming": {
+        name: name
+        for name in ("l1StartTime", "l2StartTime", "l3StartTime", "autoClimbStartTime")
+    },
 }
 POINT_FIELDS = {
     "estimatedTotalPointsPerMatch": "totalPoints",
@@ -38,8 +39,15 @@ POINT_FIELDS = {
     "estimatedTeleopPointsPerMatch": "teleopPoints",
 }
 TENDENCY_FIELDS = (
-    "robotRole", "fieldTraversal", "climbResult", "beached", "scoresWhileMoving",
-    "disrupts", "autoClimb", "feederType", "intakeType",
+    "robotRole",
+    "fieldTraversal",
+    "climbResult",
+    "beached",
+    "scoresWhileMoving",
+    "disrupts",
+    "autoClimb",
+    "feederType",
+    "intakeType",
 )
 INTERPRETATION_NOTES = [
     "Scouting sources are all available tournaments configured in the Lovat account; "
@@ -89,13 +97,17 @@ def build_tendency(distribution, field, warnings):
     if distribution is None:
         return None
     if not isinstance(distribution, dict):
-        warnings.append(f"breakdown.{field}: expected a selection-to-proportion object.")
+        warnings.append(
+            f"breakdown.{field}: expected a selection-to-proportion object."
+        )
         return None
     result = {}
     for selection, value in distribution.items():
         valid = _number(value) and 0 <= value <= 1
         if value is not None and not valid:
-            warnings.append(f"breakdown.{field}.{selection}: invalid proportion; raw value preserved.")
+            warnings.append(
+                f"breakdown.{field}.{selection}: invalid proportion; raw value preserved."
+            )
         result[selection] = {
             "proportion": value if valid else None,
             "percent": round(value * 100, 10) if valid else None,
@@ -105,10 +117,14 @@ def build_tendency(distribution, field, warnings):
 
 def primary_tendency(distribution):
     """Return no label for missing, invalid, tied, or all-zero distributions."""
-    if not distribution or any(item["proportion"] is None for item in distribution.values()):
+    if not distribution or any(
+        item["proportion"] is None for item in distribution.values()
+    ):
         return None
     largest = max(item["proportion"] for item in distribution.values())
-    winners = [name for name, item in distribution.items() if item["proportion"] == largest]
+    winners = [
+        name for name, item in distribution.items() if item["proportion"] == largest
+    ]
     if largest <= 0 or len(winners) != 1:
         return None
     return {"value": winners[0], "proportion": largest}
@@ -121,29 +137,44 @@ def build_strategy_team_data(raw_team):
     breakdown = raw_team.get("breakdown")
     if not isinstance(category, dict):
         if category is not None:
-            warnings.append("category: expected an object of named metrics; raw response preserved.")
+            warnings.append(
+                "category: expected an object of named metrics; raw response preserved."
+            )
         category = {}
     if not isinstance(breakdown, dict):
         if breakdown is not None:
-            warnings.append("breakdown: expected an object of named distributions; raw response preserved.")
+            warnings.append(
+                "breakdown: expected an object of named distributions; raw response preserved."
+            )
         breakdown = {}
 
-    performance = {name: _category_value(category, source, warnings)
-                   for name, source in POINT_FIELDS.items()}
+    performance = {
+        name: _category_value(category, source, warnings)
+        for name, source in POINT_FIELDS.items()
+    }
     for group, fields in PERFORMANCE_FIELDS.items():
-        performance[group] = {name: _category_value(category, source, warnings)
-                              for name, source in fields.items()}
+        performance[group] = {
+            name: _category_value(category, source, warnings)
+            for name, source in fields.items()
+        }
     for name, value in performance["climbTiming"].items():
         if value == 0:
             performance["climbTiming"][name] = None
             warnings.append(f"category.{name}: ambiguous zero normalized to null.")
 
-    tendencies = {field: build_tendency(breakdown.get(field), field, warnings)
-                  for field in TENDENCY_FIELDS}
-    primary = {label: primary_tendency(tendencies[field]) for label, field in (
-        ("primaryRole", "robotRole"), ("preferredTraversal", "fieldTraversal"),
-        ("primaryIntakeType", "intakeType"), ("primaryFeederType", "feederType"),
-    )}
+    tendencies = {
+        field: build_tendency(breakdown.get(field), field, warnings)
+        for field in TENDENCY_FIELDS
+    }
+    primary = {
+        label: primary_tendency(tendencies[field])
+        for label, field in (
+            ("primaryRole", "robotRole"),
+            ("preferredTraversal", "fieldTraversal"),
+            ("primaryIntakeType", "intakeType"),
+            ("primaryFeederType", "feederType"),
+        )
+    }
     result = {
         "teamNumber": raw_team.get("teamNumber"),
         "performance": performance,
@@ -159,6 +190,10 @@ def build_strategy_team_data(raw_team):
 
 def build_strategy_match_data(raw_match):
     """Retain alliance membership and actual team identifiers, including failures."""
-    return {alliance: {team: build_strategy_team_data(raw)
-                      for team, raw in raw_match.get(alliance, {}).items()}
-            for alliance in ("red", "blue")}
+    return {
+        alliance: {
+            team: build_strategy_team_data(raw)
+            for team, raw in raw_match.get(alliance, {}).items()
+        }
+        for alliance in ("red", "blue")
+    }

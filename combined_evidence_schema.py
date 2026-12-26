@@ -44,6 +44,13 @@ class HardwareEvidence(EvidenceBase):
     value: Union[str, int, float, bool]
 
 
-Evidence = Annotated[Union[HistoricalEvidence, CurrentEventReportEvidence,
-                          CurrentEventMatchDerivedEvidence, HardwareEvidence], Field(discriminator="source")]
+Evidence = Annotated[
+    Union[
+        HistoricalEvidence,
+        CurrentEventReportEvidence,
+        CurrentEventMatchDerivedEvidence,
+        HardwareEvidence,
+    ],
+    Field(discriminator="source"),
+]
 EVIDENCE_ADAPTER = TypeAdapter(Evidence)

@@ -15,32 +15,58 @@ import inspect_lovat_event_data as discovery
 
 class DiscoveryTests(unittest.TestCase):
     def setUp(self):
-        env = patch.dict(os.environ, {"LOVAT_TOKEN": "test-private-token", "OPENAI_API_KEY": "test-private-key"})
+        env = patch.dict(
+            os.environ,
+            {"LOVAT_TOKEN": "test-private-token", "OPENAI_API_KEY": "test-private-key"},
+        )
         env.start()
         self.addCleanup(env.stop)
 
     def test_only_exact_same_origin_requests(self):
         path = "/v1/analysis/flag/team/7447?tournamentKey=2026cabl&flags=observed-value"
         self.assertEqual(discovery.verified_url(path), discovery.BASE_URL + path)
-        for value in ["http://api.lovat.app/v1/a", "https://evil.test/v1/a",
-                      "//evil.test/v1/a", "https://api.lovat.app.evil.test/v1/a",
-                      "https://user:pass@api.lovat.app/v1/a", "/v1/a#fragment",
-                      "/v1/a?api_key=hidden", "/v1/a?access%5Ftoken=hidden",
-                      "/v1/a?x=test-private-token", "/v1/a?x=%74est-private-token",
-                      "/v1/a\n", "/v1/a?x=Bearer%20secret"]:
+        for value in [
+            "http://api.lovat.app/v1/a",
+            "https://evil.test/v1/a",
+            "//evil.test/v1/a",
+            "https://api.lovat.app.evil.test/v1/a",
+            "https://user:pass@api.lovat.app/v1/a",
+            "/v1/a#fragment",
+            "/v1/a?api_key=hidden",
+            "/v1/a?access%5Ftoken=hidden",
+            "/v1/a?x=test-private-token",
+            "/v1/a?x=%74est-private-token",
+            "/v1/a\n",
+            "/v1/a?x=Bearer%20secret",
+        ]:
             with self.subTest(value=value), self.assertRaises(discovery.DiscoveryError):
                 discovery.verified_url(value)
 
     def test_recursive_sanitizing_preserves_other_values(self):
-        raw = {"accuracy": 0.72, "missing": None, "future": [False, 4],
-               "notes": ["test-private-token test-private-key", {"Authorization": "anything"}],
-               "api_key": "unrecognized-secret", "nested": {"cookie": "private"},
-               "echo": "Bearer unknown-credential", "url": "token=unknown"}
+        raw = {
+            "accuracy": 0.72,
+            "missing": None,
+            "future": [False, 4],
+            "notes": [
+                "test-private-token test-private-key",
+                {"Authorization": "anything"},
+            ],
+            "api_key": "unrecognized-secret",
+            "nested": {"cookie": "private"},
+            "echo": "Bearer unknown-credential",
+            "url": "token=unknown",
+        }
         clean = discovery.sanitize(raw)
         for key in ("accuracy", "missing", "future"):
             self.assertEqual(clean[key], raw[key])
         rendered = json.dumps(clean)
-        for secret in ("test-private-token", "test-private-key", "anything", "unrecognized-secret", "unknown-credential"):
+        for secret in (
+            "test-private-token",
+            "test-private-key",
+            "anything",
+            "unrecognized-secret",
+            "unknown-credential",
+        ):
             self.assertNotIn(secret, rendered)
         self.assertEqual(raw["api_key"], "unrecognized-secret")
 
@@ -48,21 +74,31 @@ class DiscoveryTests(unittest.TestCase):
     def test_request_preserves_shape_and_does_not_follow_redirects(self, session_class):
         session = session_class.return_value.__enter__.return_value
         session.get.return_value = Mock(status_code=200)
-        session.get.return_value.json.return_value = {"future": [None, {"count": 2}], "token": "private"}
+        session.get.return_value.json.return_value = {
+            "future": [None, {"count": 2}],
+            "token": "private",
+        }
         sample = discovery.inspect_request("/v1/analysis/category/team/7447")
         self.assertEqual(sample["response"]["future"], [None, {"count": 2}])
         self.assertEqual(sample["response"]["token"], discovery.REDACTED)
         self.assertEqual(sample["httpStatus"], 200)
         self.assertIn("capturedAtUtc", sample)
         self.assertFalse(session.trust_env)
-        session.get.assert_called_once_with(discovery.BASE_URL + "/v1/analysis/category/team/7447",
-            headers={"Authorization": "Bearer test-private-token"}, timeout=(5, 30), allow_redirects=False)
+        session.get.assert_called_once_with(
+            discovery.BASE_URL + "/v1/analysis/category/team/7447",
+            headers={"Authorization": "Bearer test-private-token"},
+            timeout=(5, 30),
+            allow_redirects=False,
+        )
 
     @patch("inspect_lovat_event_data.requests.Session")
     def test_invalid_url_and_missing_token_never_send(self, session_class):
         with self.assertRaises(discovery.DiscoveryError):
             discovery.inspect_request("https://evil.test/v1/a")
-        with patch.dict(os.environ, {"LOVAT_TOKEN": ""}), self.assertRaises(discovery.DiscoveryError):
+        with (
+            patch.dict(os.environ, {"LOVAT_TOKEN": ""}),
+            self.assertRaises(discovery.DiscoveryError),
+        ):
             discovery.inspect_request("/v1/analysis/category/team/7447")
         session_class.assert_not_called()
 
@@ -90,14 +126,24 @@ class DiscoveryTests(unittest.TestCase):
         session = session_class.return_value.__enter__.return_value
         session.get.return_value = Mock(status_code=200)
         session.get.return_value.json.return_value = {"fixture": [], "token": "private"}
-        with tempfile.TemporaryDirectory() as folder, patch.object(discovery, "ROOT", Path(folder)):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(discovery, "ROOT", Path(folder)),
+        ):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(discovery.main(["--tournament-source"]), 0)
-            saved = json.loads(next((Path(folder) / "discovery" / "samples").glob("*.json")).read_text())
+            saved = json.loads(
+                next(
+                    (Path(folder) / "discovery" / "samples").glob("*.json")
+                ).read_text()
+            )
             self.assertEqual(saved["response"]["token"], discovery.REDACTED)
         session.get.assert_called_once_with(
             discovery.BASE_URL + "/v1/manager/settings/tournamentsource",
-            headers={"Authorization": "Bearer test-private-token"}, timeout=(5, 30), allow_redirects=False)
+            headers={"Authorization": "Bearer test-private-token"},
+            timeout=(5, 30),
+            allow_redirects=False,
+        )
         session.post.assert_not_called()
         session.put.assert_not_called()
         session.patch.assert_not_called()
@@ -113,12 +159,18 @@ class DiscoveryTests(unittest.TestCase):
     @patch("inspect_lovat_event_data.requests.Session")
     def test_observed_request_is_forwarded_exactly(self, session_class, prompt, dotenv):
         # Synthetic offline fixture; this test does not establish endpoint semantics.
-        url = discovery.BASE_URL + "/v1/analysis/flag/team/7447?tournamentKey=2026cabl&flags=fixture"
+        url = (
+            discovery.BASE_URL
+            + "/v1/analysis/flag/team/7447?tournamentKey=2026cabl&flags=fixture"
+        )
         prompt.return_value = url
         session = session_class.return_value.__enter__.return_value
         session.get.return_value = Mock(status_code=200)
         session.get.return_value.json.return_value = []
-        with tempfile.TemporaryDirectory() as folder, patch.object(discovery, "ROOT", Path(folder)):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(discovery, "ROOT", Path(folder)),
+        ):
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(discovery.main(["--request"]), 0)
         self.assertEqual(session.get.call_args.args, (url,))
@@ -129,7 +181,10 @@ class DiscoveryTests(unittest.TestCase):
     def test_failed_request_does_not_save_a_success_sample(self, session_class, dotenv):
         session = session_class.return_value.__enter__.return_value
         session.get.return_value = Mock(status_code=403)
-        with tempfile.TemporaryDirectory() as folder, patch.object(discovery, "ROOT", Path(folder)):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(discovery, "ROOT", Path(folder)),
+        ):
             stdout = io.StringIO()
             with redirect_stdout(stdout):
                 self.assertEqual(discovery.main(["--team", "7447"]), 1)
@@ -141,16 +196,30 @@ class DiscoveryTests(unittest.TestCase):
     def test_cli_saves_sanitized_complete_sample(self, session_class, dotenv):
         session = session_class.return_value.__enter__.return_value
         session.get.return_value = Mock(status_code=200)
-        session.get.return_value.json.return_value = {"count": 3, "unknown": [None, 4], "note": "test-private-token"}
-        with tempfile.TemporaryDirectory() as folder, patch.object(discovery, "ROOT", Path(folder)):
+        session.get.return_value.json.return_value = {
+            "count": 3,
+            "unknown": [None, 4],
+            "note": "test-private-token",
+        }
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.object(discovery, "ROOT", Path(folder)),
+        ):
             stdout = io.StringIO()
             with redirect_stdout(stdout):
-                self.assertEqual(discovery.main(["--team", "7447", "--kind", "breakdown"]), 0)
+                self.assertEqual(
+                    discovery.main(["--team", "7447", "--kind", "breakdown"]), 0
+                )
             files = list((Path(folder) / "discovery" / "samples").glob("*.json"))
             self.assertEqual(len(files), 1)
             saved = json.loads(files[0].read_text())
-            self.assertEqual(saved["response"], {"count": 3, "unknown": [None, 4], "note": discovery.REDACTED})
-            self.assertNotIn("test-private-token", stdout.getvalue() + files[0].read_text())
+            self.assertEqual(
+                saved["response"],
+                {"count": 3, "unknown": [None, 4], "note": discovery.REDACTED},
+            )
+            self.assertNotIn(
+                "test-private-token", stdout.getvalue() + files[0].read_text()
+            )
 
     @patch("inspect_lovat_event_data.load_dotenv")
     @patch("inspect_lovat_event_data.requests.Session")
@@ -163,7 +232,9 @@ class DiscoveryTests(unittest.TestCase):
             with redirect_stdout(stdout):
                 self.assertEqual(discovery.main(["--compare", *map(str, paths)]), 0)
                 self.assertEqual(discovery.main(["--team", "0"]), 1)
-                self.assertEqual(discovery.main(["--team", "7447", "--label", "../bad"]), 1)
+                self.assertEqual(
+                    discovery.main(["--team", "7447", "--label", "../bad"]), 1
+                )
             self.assertIn("onlyInFirst", stdout.getvalue())
             session_class.assert_not_called()
 

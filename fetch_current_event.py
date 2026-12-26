@@ -19,13 +19,16 @@ def save_event(event, destination):
     """Reject credential-bearing output rather than silently changing raw values."""
     ensure_no_credentials(event)
     if sanitize(event) != event:
-        raise DataSafetyError("Possible credentials in event response; output not saved.")
+        raise DataSafetyError(
+            "Possible credentials in event response; output not saved."
+        )
     text = json.dumps(event, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = None
     try:
-        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=destination.parent,
-                                delete=False) as handle:
+        with NamedTemporaryFile(
+            mode="w", encoding="utf-8", dir=destination.parent, delete=False
+        ) as handle:
             temporary = Path(handle.name)
             handle.write(text)
         temporary.replace(destination)
@@ -43,17 +46,25 @@ def main(argv=None):
     load_dotenv(ROOT / ".env")
     try:
         path_identifier(args.tournament)
-        event = fetch_current_event(CurrentEventClient(), args.tournament, args.team, args.include_notes)
+        event = fetch_current_event(
+            CurrentEventClient(), args.tournament, args.team, args.include_notes
+        )
         filename = f"{args.tournament}-team-{args.team}.json"
         save_event(event, ROOT / "output" / "current_event" / filename)
     except (LovatAPIError, ValueError, OSError, DataSafetyError):
-        print("Unable to fetch or save current-event data. Check inputs, local credentials and output permissions.")
+        print(
+            "Unable to fetch or save current-event data. Check inputs, local credentials and output permissions."
+        )
         return 1
     print(f"Saved current-event data to output/current_event/{filename}")
-    print(f"Team {args.team}: {len(event['matches'])} scheduled team-matches; "
-          f"{sum(len(m['reports']) for m in event['matches'])} report headers retrieved.")
+    print(
+        f"Team {args.team}: {len(event['matches'])} scheduled team-matches; "
+        f"{sum(len(m['reports']) for m in event['matches'])} report headers retrieved."
+    )
     if not event["complete"]:
-        print("Partial retrieval: inspect errors in the saved JSON. Missing data is not zero.")
+        print(
+            "Partial retrieval: inspect errors in the saved JSON. Missing data is not zero."
+        )
         return 2
     return 0
 

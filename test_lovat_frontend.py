@@ -1,4 +1,5 @@
 """Offline source inspection: fixtures are text, never executable input."""
+
 import io
 import os
 from pathlib import Path
@@ -20,36 +21,45 @@ class FrontendTests(unittest.TestCase):
         self.assertIn("tournamentKey", hit["nearbyPropertyNames"])
 
     def test_credentials_suppress_whole_context(self):
-        for secret_text in ['Authorization: "unknown-value"', '"Cookie": "session-private"',
-                            'const apiKey = "unknown-value"', 'Bearer abcdef', 'configured-private-value']:
+        for secret_text in [
+            'Authorization: "unknown-value"',
+            '"Cookie": "session-private"',
+            'const apiKey = "unknown-value"',
+            "Bearer abcdef",
+            "configured-private-value",
+        ]:
             with patch.dict(os.environ, {"LOVAT_TOKEN": "configured-private-value"}):
-                hit = search_source('tournamentsource ' + secret_text)["matches"][0]
+                hit = search_source("tournamentsource " + secret_text)["matches"][0]
             self.assertIn("SUPPRESSED", hit["context"])
             self.assertEqual(hit["nearbyMethodLiterals"], [])
             self.assertEqual(hit["nearbyPropertyNames"], [])
 
     def test_minified_windows_and_output_are_bounded(self):
-        result = search_source('tournamentsource;' * 100)
+        result = search_source("tournamentsource;" * 100)
         self.assertTrue(result["truncated"])
         self.assertEqual(len(result["matches"]), 20)
         self.assertLess(len(result["matches"][0]["context"]), 500)
 
     def test_no_match_is_not_proof_of_unavailability(self):
-        self.assertEqual(search_source('unrelated code'), {"matches": [], "truncated": False})
+        self.assertEqual(
+            search_source("unrelated code"), {"matches": [], "truncated": False}
+        )
 
-    @patch('inspect_lovat_frontend.load_dotenv')
+    @patch("inspect_lovat_frontend.load_dotenv")
     def test_cli_local_only_and_safe_errors(self, dotenv):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / 'snippet.js'
-            path.write_text('client.patch("tournamentsource", {tournaments: selected});')
+            path = Path(directory) / "snippet.js"
+            path.write_text(
+                'client.patch("tournamentsource", {tournaments: selected});'
+            )
             out = io.StringIO()
             with redirect_stdout(out):
                 self.assertEqual(main([str(path)]), 0)
-                self.assertEqual(main([str(Path(directory) / '.env')]), 1)
-                self.assertEqual(main([str(Path(directory) / 'missing.js')]), 1)
-            self.assertIn('PATCH', out.getvalue())
-            self.assertIn('NOT VERIFIED', out.getvalue())
+                self.assertEqual(main([str(Path(directory) / ".env")]), 1)
+                self.assertEqual(main([str(Path(directory) / "missing.js")]), 1)
+            self.assertIn("PATCH", out.getvalue())
+            self.assertIn("NOT VERIFIED", out.getvalue())
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

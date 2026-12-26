@@ -10,7 +10,8 @@ def build_llm_payload(strategy_match_data, match_context=None):
     # Event is optional configuration, never a filter in the Lovat API client.
     context = {
         "event": os.getenv("MATCH_EVENT", "").strip() or None,
-        "eventHasOccurred": os.getenv("MATCH_EVENT_HAS_OCCURRED", "false").lower() == "true",
+        "eventHasOccurred": os.getenv("MATCH_EVENT_HAS_OCCURRED", "false").lower()
+        == "true",
         "dataType": "historical Lovat scouting aggregates",
         "sourceCoverageKnown": False,
         "sampleCountsKnown": False,
@@ -26,8 +27,12 @@ def build_llm_payload(strategy_match_data, match_context=None):
             tendencies = {}
             for field, distribution in data["tendencies"].items():
                 tendencies[field + "Percent"] = (
-                    None if distribution is None else
-                    {selection: entry["percent"] for selection, entry in distribution.items()}
+                    None
+                    if distribution is None
+                    else {
+                        selection: entry["percent"]
+                        for selection, entry in distribution.items()
+                    }
                 )
             entry = {
                 "teamNumber": data["teamNumber"],

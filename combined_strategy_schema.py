@@ -5,9 +5,18 @@ from pydantic import Field
 from openai.lib._parsing._responses import type_to_text_format_param
 
 from combined_evidence_schema import Evidence
-from strategy_schema import (StrictModel, MatchSummary, RobotAssignment, Plan,
-                             AutonomousPlan, EndgamePlan, OpponentThreat,
-                             DefenseAssignment, DefensivePlan, QuickPlan)
+from strategy_schema import (
+    StrictModel,
+    MatchSummary,
+    RobotAssignment,
+    Plan,
+    AutonomousPlan,
+    EndgamePlan,
+    OpponentThreat,
+    DefenseAssignment,
+    DefensivePlan,
+    QuickPlan,
+)
 
 
 class CombinedMatchSummary(MatchSummary):
@@ -74,5 +83,6 @@ def structured_format():
         elif isinstance(value, list):
             for item in value:
                 visit(item)
+
     visit(result)
     return result

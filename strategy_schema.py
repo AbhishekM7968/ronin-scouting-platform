@@ -86,12 +86,19 @@ def validate_team_assignments(strategy, payload):
     their_teams = {entry["teamNumber"] for entry in payload[opponent].values()}
     assigned = [item.teamNumber for item in strategy.robotAssignments]
     if len(assigned) != 3 or set(assigned) != our_teams:
-        raise ValueError("Robot assignments must include exactly the three friendly teams, once each.")
+        raise ValueError(
+            "Robot assignments must include exactly the three friendly teams, once each."
+        )
     if any(item.teamNumber not in their_teams for item in strategy.opponentThreats):
         raise ValueError("Opponent threats must reference opponent teams only.")
     defense = strategy.defensivePlan
     if defense.recommendDefense != bool(defense.assignments):
         raise ValueError("Defense recommendation and assignments are inconsistent.")
     for assignment in defense.assignments:
-        if assignment.defenderTeamNumber not in our_teams or assignment.targetTeamNumber not in their_teams:
-            raise ValueError("Defense assignments must pair a friendly defender with an opponent.")
+        if (
+            assignment.defenderTeamNumber not in our_teams
+            or assignment.targetTeamNumber not in their_teams
+        ):
+            raise ValueError(
+                "Defense assignments must pair a friendly defender with an opponent."
+            )

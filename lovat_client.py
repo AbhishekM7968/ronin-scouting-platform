@@ -37,7 +37,11 @@ class LovatClient:
         }
 
     def _get_team_data(self, team_number, analysis_type):
-        if isinstance(team_number, bool) or not isinstance(team_number, int) or team_number <= 0:
+        if (
+            isinstance(team_number, bool)
+            or not isinstance(team_number, int)
+            or team_number <= 0
+        ):
             raise ValueError("Team number must be a positive integer.")
 
         try:
@@ -75,7 +79,9 @@ class LovatClient:
             ) from None
 
         if 300 <= response.status_code < 400:
-            raise LovatAPIError("Lovat returned an unexpected redirect; request stopped.")
+            raise LovatAPIError(
+                "Lovat returned an unexpected redirect; request stopped."
+            )
 
         try:
             return response.json()

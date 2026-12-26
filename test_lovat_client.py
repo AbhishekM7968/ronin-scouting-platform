@@ -66,8 +66,10 @@ class LovatClientTests(unittest.TestCase):
                 self.assertIs(result["breakdown"], breakdown)
                 self.assertEqual(
                     [call.args[0] for call in get.call_args_list],
-                    [f"https://api.lovat.app/v1/analysis/{kind}/team/7447"
-                     for kind in ("category", "breakdown")],
+                    [
+                        f"https://api.lovat.app/v1/analysis/{kind}/team/7447"
+                        for kind in ("category", "breakdown")
+                    ],
                 )
 
     @patch("lovat_client.requests.get")
@@ -84,8 +86,10 @@ class LovatClientTests(unittest.TestCase):
                         bad = requests.exceptions.ConnectionError("fake-test-token")
                     elif failure == "http":
                         bad.status_code = 403
-                        bad.raise_for_status.side_effect = requests.exceptions.HTTPError(
-                            "fake-test-token", response=bad
+                        bad.raise_for_status.side_effect = (
+                            requests.exceptions.HTTPError(
+                                "fake-test-token", response=bad
+                            )
                         )
                     elif failure == "json":
                         bad.json.side_effect = ValueError("fake-test-token")
@@ -141,8 +145,11 @@ class LovatClientTests(unittest.TestCase):
     @patch("lovat_client.requests.get")
     def test_invalid_team_does_not_send_request(self, get):
         client = LovatClient()
-        for method in [client.get_team_analysis, client.get_team_breakdown,
-                       client.get_complete_team_analysis]:
+        for method in [
+            client.get_team_analysis,
+            client.get_team_breakdown,
+            client.get_complete_team_analysis,
+        ]:
             for team in [True, 0, -1, "7447", "../secret"]:
                 with self.assertRaises(ValueError):
                     method(team)
